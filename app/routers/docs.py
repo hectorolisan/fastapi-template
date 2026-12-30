@@ -8,6 +8,7 @@ from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import HTMLResponse
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import LanguageDep, translate_schema
 
 OPENAPI_URL = "/api/v1/openapi.json"
 FAVICON_URL = "/static/logo.svg"
@@ -25,10 +26,10 @@ INTEGRITY = {
 
 
 def require_docs(settings: Annotated[Settings, Depends(get_settings)]) -> None:
-    """Oculta la documentación si `DOCS_ENABLED` es `false`.
+    """Hide the documentation if `DOCS_ENABLED` is `false`.
 
     Raises:
-        HTTPException: 404 si la documentación está desactivada.
+        HTTPException: 404 if the documentation is disabled.
     """
     if not settings.docs_enabled:
         raise HTTPException(status.HTTP_404_NOT_FOUND)
@@ -54,18 +55,18 @@ def _secure(page: HTMLResponse) -> HTMLResponse:
 
 
 @router.get(OPENAPI_URL)
-async def get_openapi_schema(request: Request) -> dict[str, Any]:
-    """Devuelve el esquema de OpenAPI."""
-    schema: dict[str, Any] = request.app.openapi()
+async def get_openapi_schema(request: Request, language: LanguageDep) -> dict[str, Any]:
+    """Return the OpenAPI schema in the language of the client."""
+    schema: dict[str, Any] = translate_schema(request.app.openapi(), language)
     return schema
 
 
 @router.get("/docs")
-async def get_swagger_ui(request: Request) -> HTMLResponse:
-    """Muestra Swagger UI."""
+async def get_swagger_ui(request: Request, language: LanguageDep) -> HTMLResponse:
+    """Show Swagger UI."""
     return _secure(
         get_swagger_ui_html(
-            openapi_url=OPENAPI_URL,
+            openapi_url=f"{OPENAPI_URL}?lang={language}",
             title=f"{request.app.title} - Swagger UI",
             swagger_js_url=SWAGGER_JS,
             swagger_css_url=SWAGGER_CSS,
@@ -75,11 +76,11 @@ async def get_swagger_ui(request: Request) -> HTMLResponse:
 
 
 @router.get("/redoc")
-async def get_redoc(request: Request) -> HTMLResponse:
-    """Muestra ReDoc."""
+async def get_redoc(request: Request, language: LanguageDep) -> HTMLResponse:
+    """Show ReDoc."""
     return _secure(
         get_redoc_html(
-            openapi_url=OPENAPI_URL,
+            openapi_url=f"{OPENAPI_URL}?lang={language}",
             title=f"{request.app.title} - ReDoc",
             redoc_js_url=REDOC_JS,
             redoc_favicon_url=FAVICON_URL,

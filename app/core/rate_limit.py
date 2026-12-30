@@ -7,7 +7,7 @@ from fastapi import HTTPException, Request, status
 
 
 def client_key(request: Request) -> str:
-    """Identifica al cliente por su IP, o por su red /64 en IPv6."""
+    """Identify the client by its IP, or by its /64 network in IPv6."""
     host = request.client.host if request.client else ""
     try:
         address = ip_address(host)
@@ -20,34 +20,34 @@ def client_key(request: Request) -> str:
 
 
 class RateLimiter:
-    """Limita las veces que aparece una clave en una ventana de tiempo fija.
+    """Limit how many times a key appears in a fixed time window.
 
-    Como dependencia de FastAPI, limita las peticiones de cada IP.
+    As a FastAPI dependency, it limits the requests of each IP.
     """
 
     # shortcut: counts live in memory, one set per process. Use Redis when running several workers.
 
     def __init__(self, limit: int, seconds: int) -> None:
-        """Configura el límite.
+        """Set the limit.
 
         Args:
-            limit: Veces permitidas por clave en cada ventana.
-            seconds: Duración de la ventana.
+            limit: Times allowed per key in each window.
+            seconds: Length of the window.
         """
         self._limit = limit
         self._seconds = seconds
         self.reset()
 
     def reset(self) -> None:
-        """Empieza una ventana nueva, sin peticiones contadas."""
+        """Start a new window, with nothing counted."""
         self._hits: Counter[str] = Counter()
         self._ends_at = time.monotonic() + self._seconds
 
     def hit(self, key: str) -> None:
-        """Cuenta una aparición de la clave.
+        """Count one appearance of the key.
 
         Raises:
-            HTTPException: 429 si la clave supera el límite, con la espera en `Retry-After`.
+            HTTPException: 429 if the key exceeds the limit, with the wait in `Retry-After`.
         """
         if time.monotonic() >= self._ends_at:
             self.reset()
@@ -60,11 +60,11 @@ class RateLimiter:
             )
 
     def forgive(self, key: str) -> None:
-        """Descuenta una aparición de la clave."""
+        """Take back one appearance of the key."""
         self._hits[key] -= 1
 
     async def __call__(self, request: Request) -> None:
-        """Cuenta la petición a la IP que la envía."""
+        """Count the request for the IP that sends it."""
         self.hit(client_key(request))
 
 

@@ -4,7 +4,7 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## Project
 
-FastAPI template with OAuth2 + JWT auth and two interchangeable databases, SQLite and MongoDB. Both store the same `User` and `Item` data. Docstrings, API messages and the welcome page are in Spanish. Code, comments, README and commits are in English.
+FastAPI template with OAuth2 + JWT auth and two interchangeable databases, SQLite and MongoDB. Both store the same `User` and `Item` data. Everything that a user of the API reads (error messages, docstrings of endpoints and schemas, metadata and welcome page) is in Spanish, with an English translation. The rest is in English: code, comments, internal docstrings, README and commits. The terminal messages of the seed are only in Spanish.
 
 ## Commands
 
@@ -35,6 +35,7 @@ Docker images are pinned by digest in `Dockerfile`, `compose.yaml` and `ci.yml`.
 - **Security log**: `log_event()` in `app/core/audit.py`. Responses with 401, 403 and 429 are logged by the handler in `app/main.py`; log new sensitive actions explicitly. Never log passwords or tokens.
 - **Rate limiting**: `app/core/rate_limit.py`, by IP (by /64 in IPv6), plus failed logins by account. It is in memory, so each process counts on its own. The `client` fixture resets it.
 - **Validation errors**: the handler in `app/main.py` returns 400 for malformed JSON and 422 otherwise. It never returns the rejected input, which may be a password.
+- **i18n**: the Spanish text is the key in `app/static/locales/en.json`, which the API (`app/core/i18n.py`) and the welcome page (`page.js`) share. Every new or changed error message, endpoint docstring, schema docstring or `data-i18n` text needs its entry. Raise errors in Spanish: the handlers in `app/main.py` translate them.
 - **OpenAPI**: `custom_openapi()` adds the logo. The schema is declared as 3.2 because 3.1 has no `QUERY` method, and `SEARCH_BODY` in `routers/items.py` documents its body because FastAPI leaves it out.
 - **Docs**: `app/routers/docs.py` serves Swagger UI and ReDoc with exact versions, SRI hashes and their own CSP. Update the version and the hash together.
 - **`decorators.py`** is shared with other Python projects. `handle_errors` exits the process, so use it only in scripts, never in endpoints.

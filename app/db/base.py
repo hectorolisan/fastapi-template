@@ -8,85 +8,85 @@ from app.schemas.item import ItemCreate, ItemResponse, ItemSearch, ItemUpdate
 
 
 class DuplicateError(Exception):
-    """Ya existe un registro con el mismo valor único."""
+    """A record with the same unique value already exists."""
 
 
 class UserRepository(ABC):
-    """Acceso a los usuarios."""
+    """Access to the users."""
 
     @abstractmethod
     async def get_by_id(self, user_id: str) -> User | None:
-        """Busca un usuario por ID."""
+        """Find a user by ID."""
 
     @abstractmethod
     async def get_by_username(self, username: str) -> User | None:
-        """Busca un usuario por nombre de usuario."""
+        """Find a user by username."""
 
     @abstractmethod
     async def add(self, user: User) -> None:
-        """Guarda un usuario.
+        """Store a user.
 
         Raises:
-            DuplicateError: Si el ID, el nombre de usuario o el email ya existen.
+            DuplicateError: If the ID, the username or the email already exists.
         """
 
     @abstractmethod
     async def set_password(self, user_id: str, hashed_password: str) -> None:
-        """Cambia el hash de la contraseña de un usuario."""
+        """Change the password hash of a user."""
 
 
 class RevokedTokenRepository(ABC):
-    """Tokens anulados antes de caducar."""
+    """Tokens revoked before they expire."""
 
     @abstractmethod
     async def add(self, token_id: str, expires_at: datetime) -> None:
-        """Anula un token. Se puede olvidar cuando caduque."""
+        """Revoke a token. It can be forgotten once it expires."""
 
     @abstractmethod
     async def contains(self, token_id: str) -> bool:
-        """Indica si un token está anulado."""
+        """Tell if a token is revoked."""
 
 
 class ItemRepository(ABC):
-    """Acceso a los artículos."""
+    """Access to the items."""
 
     @abstractmethod
     async def get_all(self, skip: int = 0, limit: int = 10) -> list[ItemResponse]:
-        """Lista los artículos ordenados por ID."""
+        """List the items sorted by ID."""
 
     @abstractmethod
     async def search(self, filters: ItemSearch) -> list[ItemResponse]:
-        """Lista los artículos que cumplen todos los filtros, ordenados por ID."""
+        """List the items that match every filter, sorted by ID."""
 
     @abstractmethod
     async def get_by_id(self, item_id: str) -> ItemResponse | None:
-        """Busca un artículo por ID."""
+        """Find an item by ID."""
 
     @abstractmethod
     async def add(self, item: Item) -> None:
-        """Guarda un artículo que ya tiene ID.
+        """Store an item that already has an ID.
 
         Raises:
-            DuplicateError: Si el ID ya existe.
+            DuplicateError: If the ID already exists.
         """
 
     async def create(self, item: ItemCreate, owner_id: str) -> ItemResponse:
-        """Crea un artículo con un UUID nuevo."""
+        """Create an item with a new UUID."""
         new_item = Item(id=str(uuid4()), owner_id=owner_id, **item.model_dump())
         await self.add(new_item)
         return ItemResponse(**asdict(new_item))
 
     @abstractmethod
     async def update(self, item_id: str, item: ItemUpdate) -> ItemResponse | None:
-        """Reemplaza los campos editables. Devuelve `None` si el artículo no existe."""
+        """Replace the editable fields. Return `None` if the item does not exist."""
 
     @abstractmethod
     async def delete(self, item_id: str) -> bool:
-        """Elimina un artículo. Devuelve `False` si no existe."""
+        """Delete an item. Return `False` if it does not exist."""
 
 
 class Database(ABC):
-    """Conexión a una base de datos y sus repositorios."""
+    """Connection to a database and its repositories."""
 
     users: UserRepository
     items: ItemRepository
@@ -94,12 +94,12 @@ class Database(ABC):
 
     @abstractmethod
     async def connect(self) -> None:
-        """Crea las tablas o índices que falten."""
+        """Create the missing tables or indexes."""
 
     @abstractmethod
     async def ping(self) -> bool:
-        """Indica si la base de datos responde."""
+        """Tell if the database responds."""
 
     @abstractmethod
     async def close(self) -> None:
-        """Cierra las conexiones."""
+        """Close the connections."""

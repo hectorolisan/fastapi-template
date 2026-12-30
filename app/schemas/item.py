@@ -13,7 +13,7 @@ Amount = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class ItemBase(BaseModel):
-    """Campos editables de un artículo."""
+    """Editable fields of an item."""
 
     # extra fields are rejected, so MongoDB operators such as $ne never reach a query
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -63,7 +63,7 @@ class ItemSearch(BaseModel):
 
     @model_validator(mode="after")
     def check_price_range(self) -> Self:
-        """Comprueba que el rango de precios no esté invertido."""
+        """Check that the price range is not reversed."""
         if self.min_price is not None and self.max_price is not None and self.min_price > self.max_price:
             raise ValueError("min_price no puede ser mayor que max_price")
         return self

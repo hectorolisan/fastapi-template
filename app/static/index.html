@@ -7,24 +7,27 @@
     <meta name="description" content="Plantilla de API con OAuth2, JWT y dos bases de datos intercambiables." />
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
-    <script src="status.js" defer></script>
+    <script src="page.js" type="module"></script>
   </head>
   <body>
     <main>
       <header>
         <img src="logo.svg" alt="" width="48" height="48" />
-        <p id="status" class="status" role="status">Comprobando…</p>
+        <div>
+          <a id="language" hreflang="en" lang="en" href="?lang=en">English</a>
+          <p id="status" class="status" role="status" data-i18n>Comprobando…</p>
+        </div>
       </header>
 
       <h1>FastAPI Template</h1>
-      <p class="lead">
+      <p class="lead" data-i18n>
         Plantilla de API con autenticación OAuth2 + JWT y persistencia intercambiable: SQLite o MongoDB con el mismo
         modelo de datos.
       </p>
-      <nav aria-label="Documentación">
-        <a class="button primary" href="/docs">Swagger UI</a>
-        <a class="button" href="/redoc">ReDoc</a>
-        <a class="button" href="/api/v1/openapi.json">OpenAPI</a>
+      <nav aria-label="Docs">
+        <a class="button primary" href="/docs" data-href="/docs?lang={lang}">Swagger UI</a>
+        <a class="button" href="/redoc" data-href="/redoc?lang={lang}">ReDoc</a>
+        <a class="button" href="/api/v1/openapi.json" data-href="/api/v1/openapi.json?lang={lang}">OpenAPI</a>
       </nav>
 
       <section class="card" aria-labelledby="endpoints">
@@ -32,21 +35,21 @@
         <div class="scroll" tabindex="0" role="region" aria-labelledby="endpoints">
           <table>
             <thead>
-              <tr><th scope="col">Método</th><th scope="col">Ruta</th><th scope="col">Descripción</th><th scope="col">Token</th></tr>
+              <tr><th scope="col" data-i18n>Método</th><th scope="col" data-i18n>Ruta</th><th scope="col" data-i18n>Descripción</th><th scope="col">Token</th></tr>
             </thead>
             <tbody>
-              <tr><td><b class="get">GET</b></td><td>/api/v1/status</td><td>Estado de la API y la base de datos</td><td>No</td></tr>
-              <tr><td><b class="post">POST</b></td><td>/api/v1/auth/register</td><td>Registrar un usuario</td><td>No</td></tr>
-              <tr><td><b class="post">POST</b></td><td>/api/v1/auth/token</td><td>Obtener un token</td><td>No</td></tr>
-              <tr><td><b class="post">POST</b></td><td>/api/v1/auth/logout</td><td>Cerrar sesión</td><td>Sí</td></tr>
-              <tr><td><b class="put">PUT</b></td><td>/api/v1/auth/password</td><td>Cambiar la contraseña</td><td>Sí</td></tr>
-              <tr><td><b class="get">GET</b></td><td>/api/v1/items</td><td>Listar artículos</td><td>Sí</td></tr>
-              <tr><td><b class="post">POST</b></td><td>/api/v1/items</td><td>Crear un artículo</td><td>Sí</td></tr>
-              <tr><td><b class="query">QUERY</b></td><td>/api/v1/items/search</td><td>Buscar con filtros en JSON</td><td>Sí</td></tr>
-              <tr><td><b class="get">GET</b></td><td>/api/v1/items/{item_id}</td><td>Obtener un artículo</td><td>Sí</td></tr>
-              <tr><td><b class="head">HEAD</b></td><td>/api/v1/items/{item_id}</td><td>Comprobar si existe</td><td>Sí</td></tr>
-              <tr><td><b class="put">PUT</b></td><td>/api/v1/items/{item_id}</td><td>Reemplazar un artículo propio</td><td>Sí</td></tr>
-              <tr><td><b class="delete">DELETE</b></td><td>/api/v1/items/{item_id}</td><td>Eliminar un artículo propio</td><td>Sí</td></tr>
+              <tr><td><b class="get">GET</b></td><td>/api/v1/status</td><td data-i18n>Estado de la API y la base de datos</td><td data-i18n>No</td></tr>
+              <tr><td><b class="post">POST</b></td><td>/api/v1/auth/register</td><td data-i18n>Registrar un usuario</td><td data-i18n>No</td></tr>
+              <tr><td><b class="post">POST</b></td><td>/api/v1/auth/token</td><td data-i18n>Obtener un token</td><td data-i18n>No</td></tr>
+              <tr><td><b class="post">POST</b></td><td>/api/v1/auth/logout</td><td data-i18n>Cerrar sesión</td><td data-i18n>Sí</td></tr>
+              <tr><td><b class="put">PUT</b></td><td>/api/v1/auth/password</td><td data-i18n>Cambiar la contraseña</td><td data-i18n>Sí</td></tr>
+              <tr><td><b class="get">GET</b></td><td>/api/v1/items</td><td data-i18n>Listar artículos</td><td data-i18n>Sí</td></tr>
+              <tr><td><b class="post">POST</b></td><td>/api/v1/items</td><td data-i18n>Crear un artículo</td><td data-i18n>Sí</td></tr>
+              <tr><td><b class="query">QUERY</b></td><td>/api/v1/items/search</td><td data-i18n>Buscar con filtros en JSON</td><td data-i18n>Sí</td></tr>
+              <tr><td><b class="get">GET</b></td><td>/api/v1/items/{item_id}</td><td data-i18n>Obtener un artículo</td><td data-i18n>Sí</td></tr>
+              <tr><td><b class="head">HEAD</b></td><td>/api/v1/items/{item_id}</td><td data-i18n>Comprobar si existe</td><td data-i18n>Sí</td></tr>
+              <tr><td><b class="put">PUT</b></td><td>/api/v1/items/{item_id}</td><td data-i18n>Reemplazar un artículo propio</td><td data-i18n>Sí</td></tr>
+              <tr><td><b class="delete">DELETE</b></td><td>/api/v1/items/{item_id}</td><td data-i18n>Eliminar un artículo propio</td><td data-i18n>Sí</td></tr>
             </tbody>
           </table>
         </div>
@@ -64,14 +67,14 @@
           <path fill="#fc0" d="M9 0h4v12H9z" />
         </g>
       </svg>
-      Desarrollado por
+      <span data-i18n>Desarrollado por</span>
       <a href="https://hectorolisan.dev/" target="_blank" rel="noopener noreferrer">hectorolisan</a>
       <span aria-hidden="true">·</span>
       <a class="code" href="https://github.com/hectorolisan/fastapi-template" target="_blank" rel="noopener noreferrer">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16" />
         </svg>
-        Código
+        <span data-i18n>Código</span>
       </a>
     </footer>
   </body>

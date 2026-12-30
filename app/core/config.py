@@ -8,18 +8,18 @@ DatabaseEngine = Literal["sqlite", "mongodb"]
 
 
 class Settings(BaseSettings):
-    """Configuración de la aplicación, leída del entorno o del archivo `.env`.
+    """Application settings, read from the environment or the `.env` file.
 
     Attributes:
-        db_engine: Motor de base de datos activo.
-        docs_enabled: Si se publican `/docs`, `/redoc` y el esquema de OpenAPI.
-        sqlite_path: Ruta del archivo SQLite.
-        mongodb_url: URL de conexión a MongoDB (puede incluir credenciales).
-        mongodb_database: Nombre de la base de datos en MongoDB.
-        secret_key: Clave para firmar los JWT, de 32 caracteres como mínimo.
-        access_token_expire_minutes: Minutos de validez de cada JWT.
-        seed_admin_password: Contraseña del usuario de ejemplo `admin`.
-        seed_demo_password: Contraseña del usuario de ejemplo `demo`.
+        db_engine: Active database engine.
+        docs_enabled: Whether to serve `/docs`, `/redoc` and the OpenAPI schema.
+        sqlite_path: Path of the SQLite file.
+        mongodb_url: MongoDB connection URL, which may include credentials.
+        mongodb_database: Name of the MongoDB database.
+        secret_key: Key that signs the JWTs, 32 characters or more.
+        access_token_expire_minutes: Lifetime of each JWT in minutes.
+        seed_admin_password: Password of the example user `admin`.
+        seed_demo_password: Password of the example user `demo`.
     """
 
     # hide_input_in_errors: a rejected secret must not reach the logs
@@ -38,5 +38,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Devuelve la configuración, cargada una sola vez."""
+    """Return the settings, loaded only once."""
     return Settings()

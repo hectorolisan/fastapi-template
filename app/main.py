@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.audit import log_event
 from app.core.config import get_settings
 from app.core.headers import add_security_headers
+from app.core.i18n import get_language, translate
 from app.db import create_database
 from app.routers import auth, docs, health, items
 
@@ -60,7 +61,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Abre la base de datos al iniciar la aplicación y la cierra al terminar."""
+    """Open the database when the application starts and close it at the end."""
     database = create_database(get_settings())
     try:
         await database.connect()
@@ -92,16 +93,24 @@ app.middleware("http")(add_security_headers)
 
 @app.exception_handler(HTTPException)
 async def handle_http_error(request: Request, error: HTTPException) -> Response:
-    """Registra los accesos denegados y responde como FastAPI."""
+    """Log denied requests and answer in the language of the client."""
     if event := DENIED.get(error.status_code):
         log_event(request, event)
-    return await http_exception_handler(request, error)
+    language = get_language(request)
+    translated = HTTPException(error.status_code, translate(str(error.detail), language), error.headers)
+    response = await http_exception_handler(request, translated)
+    response.headers["Content-Language"] = language
+    return response
 
 
 @app.exception_handler(RequestValidationError)
-async def handle_validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:
-    """Devuelve 400 si el JSON está mal formado y 422 si los datos no son válidos."""
+async def handle_validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+    """Return 400 for malformed JSON and 422 for invalid data."""
     errors = error.errors()
+    for e in errors:
+        # only the messages of this project have a translation, those of Pydantic are always in English
+        if e["type"] == "value_error" and "error" in e.get("ctx", {}):
+            e["msg"] = translate(str(e["ctx"]["error"]), get_language(request))
     malformed = any(e["type"] == "json_invalid" for e in errors)
     return JSONResponse(
         status_code=status.HTTP_400_BAD_REQUEST if malformed else status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -122,7 +131,7 @@ generate_openapi = app.openapi
 
 
 def custom_openapi() -> dict[str, Any]:
-    """Añade al esquema de OpenAPI el logo que muestra ReDoc."""
+    """Add the logo that ReDoc shows to the OpenAPI schema."""
     # generate_openapi caches its result, so this edits the cached schema
     schema = generate_openapi()
     schema["info"]["x-logo"] = {"url": "/static/logo.svg", "altText": app.title}

@@ -1,6 +1,6 @@
-"""Rellena las bases de datos con los mismos datos de ejemplo.
+"""Fill the databases with the same example data.
 
-Uso: python -m app.db.seed [sqlite] [mongodb]
+Usage: python -m app.db.seed [sqlite] [mongodb]
 """
 
 import asyncio
@@ -26,10 +26,10 @@ ITEMS = (
 
 
 def build_user(username: str, password: SecretStr | None) -> User:
-    """Crea un usuario de ejemplo con la contraseña del entorno.
+    """Create an example user with the password from the environment.
 
     Raises:
-        ValueError: Si la contraseña falta o no cumple la política.
+        ValueError: If the password is missing or does not meet the policy.
     """
     variable = f"SEED_{username.upper()}_PASSWORD"
     if password is None:
@@ -47,7 +47,7 @@ def build_user(username: str, password: SecretStr | None) -> User:
 
 
 async def seed(settings: Settings) -> None:
-    """Inserta en la base de datos activa los usuarios y artículos que falten."""
+    """Insert the missing users and items in the active database."""
     users = (
         build_user("admin", settings.seed_admin_password),
         build_user("demo", settings.seed_demo_password),
@@ -67,10 +67,10 @@ async def seed(settings: Settings) -> None:
 
 @handle_errors("Error al insertar los datos de ejemplo")
 def main(arguments: Sequence[str]) -> None:
-    """Rellena los motores indicados, o todos si no se indica ninguno.
+    """Fill the given engines, or all of them if none is given.
 
     Raises:
-        ValueError: Si algún motor no existe.
+        ValueError: If an engine does not exist.
     """
     if unknown := set(arguments) - set(ENGINES):
         raise ValueError(f"Motor desconocido: {', '.join(sorted(unknown))}. Usa: {', '.join(ENGINES)}")
