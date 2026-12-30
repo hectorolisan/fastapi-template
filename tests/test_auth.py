@@ -45,9 +45,11 @@ def test_username_ignores_case(client: TestClient) -> None:
         {"username": "a b"},
         {"username": {"$ne": None}},
         {"email": "nope"},
-        {"password": "short"},
+        {"password": "fourteen-chars"},
+        {"password": "1234567890123456"},
+        {"password": "PasswordPassword"},
         {"password": "ñ" * 40},
-        {"password": "with-null\0byte"},
+        {"password": "with-a-null\0byte-inside"},
         {"is_active": False},
     ],
 )

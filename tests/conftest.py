@@ -13,7 +13,7 @@ from app.core.security import pwd_context
 from app.db.seed import seed
 from app.main import app
 
-PASSWORD = "only-for-tests"
+PASSWORD = "only-for-the-tests"
 Headers = dict[str, str]
 
 

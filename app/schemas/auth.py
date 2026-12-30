@@ -2,13 +2,12 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, SecretStr, StringConstraints
 
-from app.core.security import is_hashable
+from app.core.security import check_new_password
 
 
 def check_password(password: SecretStr) -> SecretStr:
-    """Rechaza contraseñas que bcrypt no puede procesar completas."""
-    if not is_hashable(password.get_secret_value()):
-        raise ValueError("La contraseña no puede superar 72 bytes ni contener caracteres nulos")
+    """Aplica la política de contraseñas nuevas."""
+    check_new_password(password.get_secret_value())
     return password
 
 
@@ -19,7 +18,7 @@ class Token(BaseModel):
     token_type: Literal["bearer"] = "bearer"
 
 
-NewPassword = Annotated[SecretStr, Field(min_length=8), AfterValidator(check_password)]
+NewPassword = Annotated[SecretStr, AfterValidator(check_password)]
 
 
 class UserCreate(BaseModel):

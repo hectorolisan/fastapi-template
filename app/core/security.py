@@ -17,6 +17,8 @@ from app.models.item import User
 ALGORITHM = "HS256"
 # bcrypt ignores everything past byte 72
 MAX_PASSWORD_BYTES = 72
+# NIST SP 800-63B-4 minimum when the password is the only factor
+MIN_PASSWORD_LENGTH = 15
 
 pwd_context = CryptContext(schemes=["bcrypt"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token")
@@ -25,6 +27,22 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token")
 def is_hashable(password: str) -> bool:
     """Indica si bcrypt puede procesar la contraseña completa, sin truncarla."""
     return len(password.encode()) <= MAX_PASSWORD_BYTES and "\0" not in password
+
+
+def check_new_password(password: str) -> None:
+    """Comprueba que una contraseña nueva sea segura.
+
+    Raises:
+        ValueError: Si es corta, demasiado larga o fácil de adivinar.
+    """
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres")
+    if not is_hashable(password):
+        raise ValueError(f"La contraseña no puede superar {MAX_PASSWORD_BYTES} bytes ni contener caracteres nulos")
+    # shortcut: only digits and repeated blocks, use a list of leaked passwords to block all common ones
+    lowered = password.lower()
+    if lowered.isdigit() or lowered in (lowered * 2)[1:-1]:
+        raise ValueError("La contraseña no puede ser solo números ni un texto repetido")
 
 
 def hash_password(password: str) -> str:

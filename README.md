@@ -175,7 +175,7 @@ The MongoDB container has no password, so its port is only open on `localhost`.
 
 Malformed JSON returns `400`, invalid data returns `422` and a body over 64 KB returns `413`. Endpoints with auth also return `401` without a valid token and `403` if the user is inactive.
 
-Usernames and emails are unique and ignore case. The API does not verify that the email belongs to the user.
+New passwords need 15 characters or more, up to 72 bytes, and cannot be only digits or a repeated text. Usernames and emails are unique and ignore case. The API does not verify that the email belongs to the user.
 
 ### Rate limiting
 
