@@ -43,12 +43,20 @@ if (language === "en") {
 }
 
 const badge = document.getElementById("status");
-try {
-  const { status, database } = await fetch("/api/v1/status").then((response) => response.json());
-  badge.dataset.state = status;
-  badge.textContent =
-    status === "ok" ? `${translate("En línea")} · ${databases[database]}` : translate("La base de datos no responde");
-} catch {
-  badge.dataset.state = "error";
-  badge.textContent = translate("La API no responde");
+async function showStatus() {
+  // the exported site has no API to ask
+  if ("static" in document.documentElement.dataset) {
+    badge.textContent = translate("Vista estática");
+    return;
+  }
+  try {
+    const { status, database } = await fetch("/api/v1/status").then((response) => response.json());
+    badge.dataset.state = status;
+    badge.textContent =
+      status === "ok" ? `${translate("En línea")} · ${databases[database]}` : translate("La base de datos no responde");
+  } catch {
+    badge.dataset.state = "error";
+    badge.textContent = translate("La API no responde");
+  }
 }
+await showStatus();

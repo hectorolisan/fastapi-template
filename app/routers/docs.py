@@ -54,6 +54,35 @@ def _secure(page: HTMLResponse) -> HTMLResponse:
     return HTMLResponse(html, headers={"Content-Security-Policy": policy})
 
 
+def build_swagger_ui(
+    title: str, openapi_url: str, favicon_url: str, parameters: dict[str, Any] | None = None
+) -> HTMLResponse:
+    """Create the Swagger UI page, with its security policy."""
+    return _secure(
+        get_swagger_ui_html(
+            openapi_url=openapi_url,
+            title=f"{title} - Swagger UI",
+            swagger_js_url=SWAGGER_JS,
+            swagger_css_url=SWAGGER_CSS,
+            swagger_favicon_url=favicon_url,
+            swagger_ui_parameters=parameters,
+        )
+    )
+
+
+def build_redoc(title: str, openapi_url: str, favicon_url: str) -> HTMLResponse:
+    """Create the ReDoc page, with its security policy."""
+    return _secure(
+        get_redoc_html(
+            openapi_url=openapi_url,
+            title=f"{title} - ReDoc",
+            redoc_js_url=REDOC_JS,
+            redoc_favicon_url=favicon_url,
+            with_google_fonts=False,
+        )
+    )
+
+
 @router.get(OPENAPI_URL)
 async def get_openapi_schema(request: Request, language: LanguageDep) -> dict[str, Any]:
     """Return the OpenAPI schema in the language of the client."""
@@ -64,26 +93,10 @@ async def get_openapi_schema(request: Request, language: LanguageDep) -> dict[st
 @router.get("/docs")
 async def get_swagger_ui(request: Request, language: LanguageDep) -> HTMLResponse:
     """Show Swagger UI."""
-    return _secure(
-        get_swagger_ui_html(
-            openapi_url=f"{OPENAPI_URL}?lang={language}",
-            title=f"{request.app.title} - Swagger UI",
-            swagger_js_url=SWAGGER_JS,
-            swagger_css_url=SWAGGER_CSS,
-            swagger_favicon_url=FAVICON_URL,
-        )
-    )
+    return build_swagger_ui(request.app.title, f"{OPENAPI_URL}?lang={language}", FAVICON_URL)
 
 
 @router.get("/redoc")
 async def get_redoc(request: Request, language: LanguageDep) -> HTMLResponse:
     """Show ReDoc."""
-    return _secure(
-        get_redoc_html(
-            openapi_url=f"{OPENAPI_URL}?lang={language}",
-            title=f"{request.app.title} - ReDoc",
-            redoc_js_url=REDOC_JS,
-            redoc_favicon_url=FAVICON_URL,
-            with_google_fonts=False,
-        )
-    )
+    return build_redoc(request.app.title, f"{OPENAPI_URL}?lang={language}", FAVICON_URL)

@@ -16,6 +16,7 @@ Use the virtual environment in `.venv`.
 - `ruff check .` and `ruff format .`: lint and format
 - `mypy`: strict type checking
 - `pytest`: tests. The MongoDB half is skipped unless `TEST_MONGODB_URL` is set
+- `python -m app.export_site site`: static site for GitHub Pages in `site/`, which is not versioned
 - `docker compose up -d mongo`: local MongoDB, with the passwords from `.env`. Its user `api` cannot create test databases: run the tests against a disposable `mongo` container
 
 CI (`.github/workflows/ci.yml`) runs `pip-audit`, lint, format check, mypy and the tests on both databases, on each change and every Monday. There is no Dependabot: dependencies are updated by hand.
@@ -38,6 +39,7 @@ Docker images are pinned by digest in `Dockerfile`, `compose.yaml` and `ci.yml`.
 - **i18n**: the Spanish text is the key in `app/static/locales/en.json`, which the API (`app/core/i18n.py`) and the welcome page (`page.js`) share. Every new or changed error message, endpoint docstring, schema docstring or `data-i18n` text needs its entry. Raise errors in Spanish: the handlers in `app/main.py` translate them.
 - **OpenAPI**: `custom_openapi()` adds the logo. The schema is declared as 3.2 because 3.1 has no `QUERY` method, and `SEARCH_BODY` in `routers/items.py` documents its body because FastAPI leaves it out.
 - **Docs**: `app/routers/docs.py` serves Swagger UI and ReDoc with exact versions, SRI hashes and their own CSP. Update the version and the hash together.
+- **GitHub Pages**: `deploy.yml` publishes the output of `app/export_site.py` after the CI passes on `main`. There is no API behind it: Swagger UI cannot send requests and `data-static` in `<html>` stops the status check. It rewrites the links of `index.html`, so a new link to the API needs its replacement there.
 - **`decorators.py`** is shared with other Python projects. `handle_errors` exits the process, so use it only in scripts, never in endpoints.
 
 ## Conventions
