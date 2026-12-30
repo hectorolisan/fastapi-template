@@ -1,0 +1,197 @@
+# FastAPI Template
+
+- REST API template built with `FastAPI`, fully typed and documented
+- Interchangeable persistence: `SQLite` or `MongoDB` with the same data model, chosen with `DB_ENGINE`
+- `OAuth2` password flow with signed, expiring `JWT` tokens and `bcrypt` password hashing
+- Complete CRUD plus the `HEAD` and `QUERY` HTTP methods
+- Injection protection: parameterized SQL, strict Pydantic schemas and validated paths and queries
+- Only the owner of an item can change or delete it
+- Custom OpenAPI schema with metadata, tags, external docs and logo
+- Same seed data for both databases
+- Error handling with styled terminal messages in the seed script
+
+![FastAPI Template Cover](public/cover.webp)
+
+## Requirements
+
+- Python 3.13 or newer
+- `pip` (Python package manager)
+- MongoDB, only for `DB_ENGINE=mongodb` (`compose.yaml` includes it)
+
+## Installation
+
+1. Clone the repository or download the project files.
+
+```bash
+git clone git@github.com:hectorOliSan/fastapi-template.git
+```
+
+2. Create a virtual environment:
+
+```bash
+python -m venv .venv
+```
+
+3. Activate the virtual environment:
+
+```bash
+source .venv/bin/activate     # Linux/macOS
+.venv\Scripts\activate        # Windows
+```
+
+4. Install the dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+5. Copy `.env.example` to `.env` and fill in `SECRET_KEY`, `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD`:
+
+```bash
+cp .env.example .env
+python -c "import secrets; print(secrets.token_hex(32))"     # Value for SECRET_KEY
+```
+
+## Configuration
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `DB_ENGINE` | `sqlite` | Active database: `sqlite` or `mongodb` |
+| `SQLITE_PATH` | `data/app.db` | SQLite file |
+| `MONGODB_URL` | `mongodb://localhost:27017` | MongoDB connection URL |
+| `MONGODB_DATABASE` | `fastapi_template` | MongoDB database name |
+| `SECRET_KEY` | Required | Key that signs the tokens, 32 characters or more |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Token lifetime, up to 1440 |
+| `SEED_ADMIN_PASSWORD` | Required by the seed | Password of the example user `admin` |
+| `SEED_DEMO_PASSWORD` | Required by the seed | Password of the example user `demo` |
+
+## Project Structure
+
+```
+fastapi-template/
+├── app/
+│   ├── core/
+│   │   ├── config.py        # Settings read from .env
+│   │   └── security.py      # OAuth2, JWT and password hashing
+│   ├── db/
+│   │   ├── __init__.py      # Picks the database from DB_ENGINE
+│   │   ├── base.py          # Abstract repositories
+│   │   ├── sqlite_db.py     # SQLite implementation
+│   │   ├── mongo_db.py      # MongoDB implementation
+│   │   └── seed.py          # Script that fills both databases
+│   ├── models/
+│   │   └── item.py          # Domain classes: User and Item
+│   ├── routers/
+│   │   ├── auth.py          # Token and user registration
+│   │   ├── health.py        # Healthcheck
+│   │   └── items.py         # CRUD, HEAD and QUERY
+│   ├── schemas/
+│   │   ├── auth.py          # Token and user schemas
+│   │   └── item.py          # Item schemas and search filters
+│   ├── static/              # Welcome page, styles, fonts and logo
+│   └── main.py              # App, metadata, custom OpenAPI and static files
+├── tests/                   # Pytest suite, run against each database
+├── public/                  # README cover
+├── decorators.py            # Decorators for error handling and styling
+├── requirements.txt         # Project dependencies
+├── requirements-dev.txt     # Development tools
+├── pyproject.toml           # Ruff, mypy and pytest configuration
+├── Dockerfile
+├── compose.yaml             # API and MongoDB
+├── .env.example
+├── AGENTS.md
+├── LICENSE
+└── README.md
+```
+
+### Dependencies
+
+- `fastapi`: Web framework and automatic documentation
+- `uvicorn`: ASGI server
+- `pydantic[email]`: Data validation, including emails
+- `pydantic-settings`: Settings from environment variables
+- `python-multipart`: Form data for the OAuth2 login
+- `sqlalchemy[asyncio]` and `aiosqlite`: Async access to SQLite
+- `pymongo`: Async access to MongoDB (it replaces the deprecated `motor`)
+- `pyjwt`: JWT signing and validation
+- `passlib[bcrypt]`: Password hashing
+- `rich`: Terminal styling and colors
+
+## Usage
+
+1. Fill the databases with the example data. Running it again only adds what is missing.
+
+```bash
+python -m app.db.seed             # Both databases
+python -m app.db.seed sqlite      # Only SQLite, if MongoDB is not running
+```
+
+2. Start the API:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+3. Open <http://localhost:8000/docs>, click **Authorize** and log in as `admin` or `demo` with the password from `.env`.
+
+| URL | Content |
+| :--- | :--- |
+| `/static/index.html` | Welcome page |
+| `/docs` | Swagger UI |
+| `/redoc` | ReDoc (it does not list `QUERY` operations yet) |
+| `/api/v1/openapi.json` | OpenAPI 3.2 schema |
+
+### Docker
+
+```bash
+docker compose up -d mongo                              # Only MongoDB, for local development
+docker compose up -d --build                            # API and MongoDB
+docker compose exec api python -m app.db.seed           # Example data inside the containers
+```
+
+The MongoDB container has no password, so its port is only open on `localhost`.
+
+## Endpoints
+
+| Method | Path | Description | Success | Errors | Auth |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/status` | API and database healthcheck | `200` | `503` | No |
+| `POST` | `/api/v1/auth/register` | Register a user | `201` | `400`, `409`, `422` | No |
+| `POST` | `/api/v1/auth/token` | Get a token (form data) | `200` | `401`, `422` | No |
+| `GET` | `/api/v1/items` | List items with `skip` and `limit` | `200` | `422` | Yes |
+| `POST` | `/api/v1/items` | Create an item | `201` | `400`, `422` | Yes |
+| `QUERY` | `/api/v1/items/search` | Search with filters in a JSON body | `200` | `400`, `422` | Yes |
+| `GET` | `/api/v1/items/{item_id}` | Get an item | `200` | `404`, `422` | Yes |
+| `HEAD` | `/api/v1/items/{item_id}` | Check if an item exists (`X-Item-Exists`) | `200` | `404`, `422` | Yes |
+| `PUT` | `/api/v1/items/{item_id}` | Replace your own item | `200` | `400`, `403`, `404`, `422` | Yes |
+| `DELETE` | `/api/v1/items/{item_id}` | Delete your own item | `204` | `403`, `404`, `422` | Yes |
+
+Malformed JSON returns `400` and invalid data returns `422`. Endpoints with auth also return `401` without a valid token and `403` if the user is inactive.
+
+### Example
+
+```bash
+curl -X QUERY http://localhost:8000/api/v1/items/search \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "teclado", "max_price": 100}'
+```
+
+## Development
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+| Command | Action |
+| :--- | :--- |
+| `ruff check .` | Lint |
+| `ruff format .` | Format |
+| `mypy` | Strict type checking |
+| `pytest` | Tests on SQLite |
+
+The tests also run on MongoDB when `TEST_MONGODB_URL` is set, for example to `mongodb://localhost:27017`. Each test uses a temporary database and deletes it at the end.
+
+---
+
+Developed by Héctor Olivares Sánchez.
