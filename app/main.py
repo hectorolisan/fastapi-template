@@ -13,6 +13,7 @@ from app.db import create_database
 from app.routers import auth, health, items
 
 API_PREFIX = "/api/v1"
+MAX_BODY_BYTES = 64 * 1024
 REPOSITORY_URL = "https://github.com/hectorolisan/fastapi-template"
 
 DESCRIPTION = """
@@ -70,6 +71,7 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
+    max_body_size=MAX_BODY_BYTES,
 )
 
 

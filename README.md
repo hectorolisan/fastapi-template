@@ -168,7 +168,7 @@ The MongoDB container has no password, so its port is only open on `localhost`.
 | `PUT` | `/api/v1/items/{item_id}` | Replace your own item | `200` | `400`, `403`, `404`, `422` | Yes |
 | `DELETE` | `/api/v1/items/{item_id}` | Delete your own item | `204` | `403`, `404`, `422` | Yes |
 
-Malformed JSON returns `400` and invalid data returns `422`. Endpoints with auth also return `401` without a valid token and `403` if the user is inactive.
+Malformed JSON returns `400`, invalid data returns `422` and a body over 64 KB returns `413`. Endpoints with auth also return `401` without a valid token and `403` if the user is inactive.
 
 ### Rate limiting
 

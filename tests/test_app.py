@@ -1,9 +1,11 @@
+from collections.abc import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings, get_settings
 from app.db.seed import main
-from app.main import app
+from app.main import MAX_BODY_BYTES, app
 
 
 def test_status(client: TestClient) -> None:
@@ -54,3 +56,17 @@ def test_seed_rejects_unknown_engine(capsys: pytest.CaptureFixture[str]) -> None
         main(["oracle"])
     assert error.value.code == 1
     assert "oracle" in capsys.readouterr().out
+
+
+def test_rejects_large_bodies_before_reading_them(client: TestClient) -> None:
+    def chunks() -> Iterator[bytes]:
+        for _ in range(MAX_BODY_BYTES // 1024 + 1):
+            yield b" " * 1024
+
+    headers = {"Content-Type": "application/json"}
+    for path in ("/api/v1/items", "/api/v1/auth/register"):
+        assert client.post(path, content=b" " * (MAX_BODY_BYTES + 1), headers=headers).status_code == 413
+        # without Content-Length
+        assert client.post(path, content=chunks(), headers=headers).status_code == 413
+    form = {"username": "admin", "password": "x" * MAX_BODY_BYTES}
+    assert client.post("/api/v1/auth/token", data=form).status_code == 413
