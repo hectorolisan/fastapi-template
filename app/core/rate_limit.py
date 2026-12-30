@@ -6,7 +6,8 @@ from ipaddress import IPv6Address, ip_address, ip_network
 from fastapi import HTTPException, Request, status
 
 
-def _client_key(request: Request) -> str:
+def client_key(request: Request) -> str:
+    """Identifica al cliente por su IP, o por su red /64 en IPv6."""
     host = request.client.host if request.client else ""
     try:
         address = ip_address(host)
@@ -19,7 +20,10 @@ def _client_key(request: Request) -> str:
 
 
 class RateLimiter:
-    """Dependencia que limita las peticiones de cada IP en una ventana de tiempo fija."""
+    """Limita las veces que aparece una clave en una ventana de tiempo fija.
+
+    Como dependencia de FastAPI, limita las peticiones de cada IP.
+    """
 
     # shortcut: counts live in memory, one set per process. Use Redis when running several workers.
 
@@ -27,7 +31,7 @@ class RateLimiter:
         """Configura el límite.
 
         Args:
-            limit: Peticiones permitidas por IP en cada ventana.
+            limit: Veces permitidas por clave en cada ventana.
             seconds: Duración de la ventana.
         """
         self._limit = limit
@@ -39,15 +43,14 @@ class RateLimiter:
         self._hits: Counter[str] = Counter()
         self._ends_at = time.monotonic() + self._seconds
 
-    async def __call__(self, request: Request) -> None:
-        """Cuenta la petición.
+    def hit(self, key: str) -> None:
+        """Cuenta una aparición de la clave.
 
         Raises:
-            HTTPException: 429 si la IP supera el límite, con la espera en `Retry-After`.
+            HTTPException: 429 si la clave supera el límite, con la espera en `Retry-After`.
         """
         if time.monotonic() >= self._ends_at:
             self.reset()
-        key = _client_key(request)
         self._hits[key] += 1
         if self._hits[key] > self._limit:
             raise HTTPException(
@@ -56,6 +59,19 @@ class RateLimiter:
                 headers={"Retry-After": str(max(1, math.ceil(self._ends_at - time.monotonic())))},
             )
 
+    def forgive(self, key: str) -> None:
+        """Descuenta una aparición de la clave."""
+        self._hits[key] -= 1
+
+    async def __call__(self, request: Request) -> None:
+        """Cuenta la petición a la IP que la envía."""
+        self.hit(client_key(request))
+
 
 login_limiter = RateLimiter(limit=10, seconds=60)
 register_limiter = RateLimiter(limit=10, seconds=3600)
+
+# Failed logins. The first limit stops one IP long before the second one,
+# so locking the account of someone else takes at least 10 IPs.
+ip_account_limiter = RateLimiter(limit=10, seconds=3600)
+account_limiter = RateLimiter(limit=100, seconds=3600)

@@ -16,9 +16,13 @@ Use the virtual environment in `.venv`.
 - `ruff check .` and `ruff format .`: lint and format
 - `mypy`: strict type checking
 - `pytest`: tests. The MongoDB half is skipped unless `TEST_MONGODB_URL` is set
-- `docker compose up -d mongo`: local MongoDB
+- `docker compose up -d mongo`: local MongoDB, with the passwords from `.env`. Its user `api` cannot create test databases: run the tests against a disposable `mongo` container
 
-CI (`.github/workflows/ci.yml`) runs lint, format check, mypy and the tests on both databases. There is no Dependabot: dependencies are pinned and updated by hand. Avoid versions published less than a day ago.
+CI (`.github/workflows/ci.yml`) runs `pip-audit`, lint, format check, mypy and the tests on both databases, on each change and every Monday. There is no Dependabot: dependencies are updated by hand.
+
+Edit only `requirements.in` and `requirements-dev.in`. `requirements*.txt` are generated with the `uv pip compile` commands of the README, first `requirements.txt`. They lock every package with its hash and skip versions published less than a day ago.
+
+Docker images are pinned by digest in `Dockerfile`, `compose.yaml` and `ci.yml`. Get a new digest with `docker buildx imagetools inspect <image>`.
 
 ## Architecture
 
@@ -27,9 +31,12 @@ CI (`.github/workflows/ci.yml`) runs lint, format check, mypy and the tests on b
 - **Injection**: request schemas use `extra="forbid"` and typed fields, so MongoDB operators never reach a query. SQL goes through SQLAlchemy expressions, never through concatenated strings. Escape user text before `$regex` or `LIKE`.
 - **Search** ignores case, accented letters included. SQLite needs the custom `lower()` registered on each connection.
 - **Auth**: `app/core/security.py`. The token `sub` is the user ID. bcrypt runs in a thread, and a login with an unknown user takes as long as a real one.
-- **Rate limiting**: `app/core/rate_limit.py`, by IP (by /64 in IPv6) and in memory, so each process counts on its own. The `client` fixture resets it.
+- **Revocation**: logout stores the token `jti` in `revoked_tokens` until it expires. The `pwd` claim depends on the password hash, so a password change cancels every previous token.
+- **Security log**: `log_event()` in `app/core/audit.py`. Responses with 401, 403 and 429 are logged by the handler in `app/main.py`; log new sensitive actions explicitly. Never log passwords or tokens.
+- **Rate limiting**: `app/core/rate_limit.py`, by IP (by /64 in IPv6), plus failed logins by account. It is in memory, so each process counts on its own. The `client` fixture resets it.
 - **Validation errors**: the handler in `app/main.py` returns 400 for malformed JSON and 422 otherwise. It never returns the rejected input, which may be a password.
 - **OpenAPI**: `custom_openapi()` adds the logo. The schema is declared as 3.2 because 3.1 has no `QUERY` method, and `SEARCH_BODY` in `routers/items.py` documents its body because FastAPI leaves it out.
+- **Docs**: `app/routers/docs.py` serves Swagger UI and ReDoc with exact versions, SRI hashes and their own CSP. Update the version and the hash together.
 - **`decorators.py`** is shared with other Python projects. `handle_errors` exits the process, so use it only in scripts, never in endpoints.
 
 ## Conventions

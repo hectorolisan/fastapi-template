@@ -11,7 +11,7 @@ from typing import get_args
 from pydantic import SecretStr
 
 from app.core.config import DatabaseEngine, Settings, get_settings
-from app.core.security import hash_password, is_hashable
+from app.core.security import check_new_password, hash_password
 from app.db import create_database
 from app.models.item import Item, User
 from decorators import handle_errors, print_styled
@@ -29,10 +29,15 @@ def build_user(username: str, password: SecretStr | None) -> User:
     """Crea un usuario de ejemplo con la contraseña del entorno.
 
     Raises:
-        ValueError: Si la contraseña falta o bcrypt no puede procesarla.
+        ValueError: Si la contraseña falta o no cumple la política.
     """
-    if password is None or not is_hashable(password.get_secret_value()):
-        raise ValueError(f"Define SEED_{username.upper()}_PASSWORD en .env (72 bytes como máximo)")
+    variable = f"SEED_{username.upper()}_PASSWORD"
+    if password is None:
+        raise ValueError(f"Define {variable} en .env")
+    try:
+        check_new_password(password.get_secret_value())
+    except ValueError as e:
+        raise ValueError(f"{variable}: {e}") from e
     return User(
         id=f"user-{username}",
         username=username,

@@ -5,6 +5,9 @@
 - `OAuth2` password flow with signed, expiring `JWT` tokens and `bcrypt` password hashing
 - Complete CRUD plus the `HEAD` and `QUERY` HTTP methods
 - Injection protection: parameterized SQL, strict Pydantic schemas and validated paths and queries
+- Logout and password change that revoke the tokens
+- Security log in JSON for logins, registrations, password changes and denied requests
+- Security headers, including a strict Content Security Policy
 - Rate limiting by IP on login and registration
 - Only the owner of an item can change or delete it
 - Custom OpenAPI schema with metadata, tags, external docs and logo
@@ -46,11 +49,11 @@ source .venv/bin/activate     # Linux/macOS
 pip install -r requirements.txt
 ```
 
-5. Copy `.env.example` to `.env` and fill in `SECRET_KEY`, `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD`:
+5. Copy `.env.example` to `.env` and fill in the empty variables. `MONGO_ROOT_PASSWORD` and `MONGO_API_PASSWORD` are only for Docker Compose:
 
 ```bash
 cp .env.example .env
-python -c "import secrets; print(secrets.token_hex(32))"     # Value for SECRET_KEY
+python -c "import secrets; print(secrets.token_hex(32))"     # Random value for each one
 ```
 
 ## Configuration
@@ -58,13 +61,16 @@ python -c "import secrets; print(secrets.token_hex(32))"     # Value for SECRET_
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `DB_ENGINE` | `sqlite` | Active database: `sqlite` or `mongodb` |
+| `DOCS_ENABLED` | `true` | Serves `/docs`, `/redoc` and the OpenAPI schema |
 | `SQLITE_PATH` | `data/app.db` | SQLite file |
 | `MONGODB_URL` | `mongodb://localhost:27017` | MongoDB connection URL |
+| `MONGO_ROOT_PASSWORD` | Required by Docker Compose | Password of the MongoDB administrator |
+| `MONGO_API_PASSWORD` | Required by Docker Compose | Password of the MongoDB user `api` |
 | `MONGODB_DATABASE` | `fastapi_template` | MongoDB database name |
 | `SECRET_KEY` | Required | Key that signs the tokens, 32 characters or more |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Token lifetime, up to 1440 |
-| `SEED_ADMIN_PASSWORD` | Required by the seed | Password of the example user `admin` |
-| `SEED_DEMO_PASSWORD` | Required by the seed | Password of the example user `demo` |
+| `SEED_ADMIN_PASSWORD` | Required by the seed | Password of the example user `admin`, 15 characters or more |
+| `SEED_DEMO_PASSWORD` | Required by the seed | Password of the example user `demo`, 15 characters or more |
 
 ## Project Structure
 
@@ -72,7 +78,9 @@ python -c "import secrets; print(secrets.token_hex(32))"     # Value for SECRET_
 fastapi-template/
 ├── app/
 │   ├── core/
+│   │   ├── audit.py         # Security event log
 │   │   ├── config.py        # Settings read from .env
+│   │   ├── headers.py       # Security headers
 │   │   ├── rate_limit.py    # Requests allowed per IP
 │   │   └── security.py      # OAuth2, JWT and password hashing
 │   ├── db/
@@ -84,7 +92,8 @@ fastapi-template/
 │   ├── models/
 │   │   └── item.py          # Domain classes: User and Item
 │   ├── routers/
-│   │   ├── auth.py          # Token and user registration
+│   │   ├── auth.py          # Login, logout, registration and password change
+│   │   ├── docs.py          # Swagger UI, ReDoc and OpenAPI schema
 │   │   ├── health.py        # Healthcheck
 │   │   └── items.py         # CRUD, HEAD and QUERY
 │   ├── schemas/
@@ -95,9 +104,13 @@ fastapi-template/
 ├── tests/                   # Pytest suite, run against each database
 ├── public/                  # README cover
 ├── decorators.py            # Decorators for error handling and styling
-├── requirements.txt         # Project dependencies
-├── requirements-dev.txt     # Development tools
+├── requirements.in          # Project dependencies
+├── requirements.txt         # Generated: every package with its version and hash
+├── requirements-dev.in      # Development tools
+├── requirements-dev.txt     # Generated, like requirements.txt
 ├── pyproject.toml           # Ruff, mypy and pytest configuration
+├── docker/
+│   └── mongo-init.js        # Creates the MongoDB user of the API
 ├── Dockerfile
 ├── compose.yaml             # API and MongoDB
 ├── .env.example
@@ -151,7 +164,7 @@ docker compose up -d --build                            # API and MongoDB
 docker compose exec api python -m app.db.seed           # Example data inside the containers
 ```
 
-The MongoDB container has no password, so its port is only open on `localhost`.
+Both containers run without root, without extra privileges and with a read-only file system, except for their data. The API connects as `api`, a user that can only read and write its own database. MongoDB creates it the first time it starts, so changing its password in `.env` later has no effect on an existing volume. The port is only open on `localhost`.
 
 ## Endpoints
 
@@ -160,6 +173,8 @@ The MongoDB container has no password, so its port is only open on `localhost`.
 | `GET` | `/api/v1/status` | API and database healthcheck | `200` | `503` | No |
 | `POST` | `/api/v1/auth/register` | Register a user | `201` | `400`, `409`, `422`, `429` | No |
 | `POST` | `/api/v1/auth/token` | Get a token (form data) | `200` | `401`, `422`, `429` | No |
+| `POST` | `/api/v1/auth/logout` | Revoke the current token | `204` | | Yes |
+| `PUT` | `/api/v1/auth/password` | Change your password and revoke all your tokens | `204` | `400`, `422`, `429` | Yes |
 | `GET` | `/api/v1/items` | List items with `skip` and `limit` | `200` | `422` | Yes |
 | `POST` | `/api/v1/items` | Create an item | `201` | `400`, `422` | Yes |
 | `QUERY` | `/api/v1/items/search` | Search with filters in a JSON body | `200` | `400`, `422` | Yes |
@@ -168,14 +183,30 @@ The MongoDB container has no password, so its port is only open on `localhost`.
 | `PUT` | `/api/v1/items/{item_id}` | Replace your own item | `200` | `400`, `403`, `404`, `422` | Yes |
 | `DELETE` | `/api/v1/items/{item_id}` | Delete your own item | `204` | `403`, `404`, `422` | Yes |
 
-Malformed JSON returns `400` and invalid data returns `422`. Endpoints with auth also return `401` without a valid token and `403` if the user is inactive.
+Malformed JSON returns `400`, invalid data returns `422` and a body over 64 KB returns `413`. Endpoints with auth also return `401` without a valid token and `403` if the user is inactive.
+
+New passwords need 15 characters or more, up to 72 bytes, and cannot be only digits or a repeated text. Usernames and emails are unique and ignore case. The API does not verify that the email belongs to the user.
 
 ### Rate limiting
 
-Each IP can make 10 login requests per minute and 10 registrations per hour. After that, the API returns `429` with a `Retry-After` header. The limits are in `app/core/rate_limit.py`.
+Each IP can make 10 logins or password changes per minute and 10 registrations per hour. Failed logins are also limited per hour: 10 for each IP and account, and 100 for each account. After that, the API returns `429` with a `Retry-After` header. The limits are in `app/core/rate_limit.py`.
 
 - The counts are kept in memory, so each worker process has its own.
 - Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to the IP of the proxy as an environment variable of the server process (not in `.env`, except with Docker Compose). Without it, all clients share the limit of the proxy.
+
+### Security log
+
+The API writes one JSON line per security event to the standard error output, with the user, the IP, the method and the path. It never includes passwords or tokens.
+
+```
+2026-12-30 16:00:00,000 INFO app.security {"event": "login", "user": "admin", "ip": "127.0.0.1", "method": "POST", "path": "/api/v1/auth/token"}
+```
+
+The events are `login`, `register`, `logout`, `password_changed`, `password_change_failed`, `unauthenticated`, `forbidden` and `rate_limited`. In production, send this output to a log service that the server cannot modify.
+
+### HTTPS
+
+The API does not handle TLS. In production, put it behind a reverse proxy that redirects HTTP to HTTPS and sends `X-Forwarded-Proto`. With `FORWARDED_ALLOW_IPS` set, the API then adds the `Strict-Transport-Security` header.
 
 ### Example
 
@@ -199,7 +230,19 @@ pip install -r requirements-dev.txt
 | `mypy` | Strict type checking |
 | `pytest` | Tests on SQLite |
 
-The tests also run on MongoDB when `TEST_MONGODB_URL` is set, for example to `mongodb://localhost:27017`. Each test uses a temporary database and deletes it at the end.
+To change a dependency, edit the `.in` file and generate both `.txt` files again with [`uv`](https://docs.astral.sh/uv/):
+
+```bash
+uv pip compile requirements.in -o requirements.txt --universal --python-version 3.13 --generate-hashes --exclude-newer "1 day" --custom-compile-command "see AGENTS.md"
+uv pip compile requirements-dev.in -o requirements-dev.txt --universal --python-version 3.13 --generate-hashes --exclude-newer "1 day" --custom-compile-command "see AGENTS.md"
+```
+
+The tests also run on MongoDB when `TEST_MONGODB_URL` is set, and each one uses a temporary database that it deletes at the end. Use a disposable server, because the user `api` cannot create databases:
+
+```bash
+docker run --rm -d -p 27018:27017 mongo:8
+TEST_MONGODB_URL=mongodb://localhost:27018 pytest
+```
 
 ---
 

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import asdict
+from datetime import datetime
 from uuid import uuid4
 
 from app.models.item import Item, User
@@ -26,8 +27,24 @@ class UserRepository(ABC):
         """Guarda un usuario.
 
         Raises:
-            DuplicateError: Si el ID o el nombre de usuario ya existen.
+            DuplicateError: Si el ID, el nombre de usuario o el email ya existen.
         """
+
+    @abstractmethod
+    async def set_password(self, user_id: str, hashed_password: str) -> None:
+        """Cambia el hash de la contraseña de un usuario."""
+
+
+class RevokedTokenRepository(ABC):
+    """Tokens anulados antes de caducar."""
+
+    @abstractmethod
+    async def add(self, token_id: str, expires_at: datetime) -> None:
+        """Anula un token. Se puede olvidar cuando caduque."""
+
+    @abstractmethod
+    async def contains(self, token_id: str) -> bool:
+        """Indica si un token está anulado."""
 
 
 class ItemRepository(ABC):
@@ -73,6 +90,7 @@ class Database(ABC):
 
     users: UserRepository
     items: ItemRepository
+    revoked_tokens: RevokedTokenRepository
 
     @abstractmethod
     async def connect(self) -> None:

@@ -28,10 +28,27 @@ def test_login_limit(client: TestClient) -> None:
     assert allowed(login_limiter, "203.0.113.9")
 
 
+def try_login(client: TestClient, password: str) -> int:
+    # leave out the limit per minute, to reach the limits per hour
+    login_limiter.reset()
+    return client.post("/api/v1/auth/token", data={"username": "admin", "password": password}).status_code
+
+
+def test_failed_logins_limit(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert [try_login(client, PASSWORD) for _ in range(12)] == [200] * 12
+    for n in range(10):
+        # one IP is blocked without affecting the others
+        monkeypatch.setattr("app.routers.auth.client_key", lambda _, n=n: f"203.0.113.{n}")
+        assert [try_login(client, "wrong") for _ in range(10)] == [401] * 10
+        assert try_login(client, PASSWORD) == 429
+    monkeypatch.setattr("app.routers.auth.client_key", lambda _: "203.0.113.200")
+    assert try_login(client, PASSWORD) == 429
+
+
 def test_register_limit(client: TestClient) -> None:
     codes = [
         client.post(
-            "/api/v1/auth/register", json={"username": f"user-{n}", "email": "u@example.com", "password": PASSWORD}
+            "/api/v1/auth/register", json={"username": f"user-{n}", "email": f"u{n}@example.com", "password": PASSWORD}
         ).status_code
         for n in range(11)
     ]

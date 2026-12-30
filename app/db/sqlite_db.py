@@ -1,4 +1,5 @@
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -7,8 +8,10 @@ from sqlalchemy import (
     Boolean,
     Column,
     ColumnElement,
+    Connection,
     Float,
     ForeignKey,
+    Integer,
     MetaData,
     String,
     Table,
@@ -20,10 +23,11 @@ from sqlalchemy import (
     text,
     update,
 )
+from sqlalchemy.dialects import sqlite
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from app.db.base import Database, DuplicateError, ItemRepository, UserRepository
+from app.db.base import Database, DuplicateError, ItemRepository, RevokedTokenRepository, UserRepository
 from app.models.item import Item, User
 from app.schemas.item import ItemResponse, ItemSearch, ItemUpdate
 
@@ -34,7 +38,7 @@ users = Table(
     metadata,
     Column("id", String(36), primary_key=True),
     Column("username", String(50), nullable=False, unique=True, index=True),
-    Column("email", String(254), nullable=False),
+    Column("email", String(254), nullable=False, unique=True, index=True),
     Column("hashed_password", String(60), nullable=False),
     Column("is_active", Boolean, nullable=False),
 )
@@ -49,6 +53,21 @@ items = Table(
     Column("tax", Float),
     Column("owner_id", ForeignKey("users.id"), nullable=False, index=True),
 )
+
+revoked_tokens = Table(
+    "revoked_tokens",
+    metadata,
+    Column("id", String(36), primary_key=True),
+    Column("expires_at", Integer, nullable=False, index=True),
+)
+
+
+def _create_schema(connection: Connection) -> None:
+    metadata.create_all(connection)
+    # create_all skips the new indexes of a table that already exists
+    for table in metadata.sorted_tables:
+        for index in table.indexes:
+            index.create(connection, checkfirst=True)
 
 
 def _configure_connection(connection: Any, _record: Any) -> None:
@@ -90,6 +109,32 @@ class SQLiteUserRepository(UserRepository):
     async def add(self, user: User) -> None:
         """Guarda un usuario."""
         await _insert(self._engine, users, user)
+
+    async def set_password(self, user_id: str, hashed_password: str) -> None:
+        """Cambia el hash de la contraseña de un usuario."""
+        async with self._engine.begin() as connection:
+            await connection.execute(update(users).where(users.c.id == user_id).values(hashed_password=hashed_password))
+
+
+class SQLiteRevokedTokenRepository(RevokedTokenRepository):
+    """Tokens anulados en SQLite."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def add(self, token_id: str, expires_at: datetime) -> None:
+        """Anula un token y olvida los caducados."""
+        new_token = sqlite.insert(revoked_tokens).values(id=token_id, expires_at=int(expires_at.timestamp()))
+        now = int(datetime.now(UTC).timestamp())
+        async with self._engine.begin() as connection:
+            await connection.execute(delete(revoked_tokens).where(revoked_tokens.c.expires_at < now))
+            await connection.execute(new_token.on_conflict_do_nothing())
+
+    async def contains(self, token_id: str) -> bool:
+        """Indica si un token está anulado."""
+        query = select(revoked_tokens.c.id).where(revoked_tokens.c.id == token_id)
+        async with self._engine.connect() as connection:
+            return (await connection.execute(query)).first() is not None
 
 
 class SQLiteItemRepository(ItemRepository):
@@ -152,12 +197,13 @@ class SQLiteDatabase(Database):
         event.listen(self._engine.sync_engine, "connect", _configure_connection)
         self.users = SQLiteUserRepository(self._engine)
         self.items = SQLiteItemRepository(self._engine)
+        self.revoked_tokens = SQLiteRevokedTokenRepository(self._engine)
 
     async def connect(self) -> None:
-        """Crea el archivo y las tablas que falten."""
+        """Crea el archivo, las tablas y los índices que falten."""
         self._path.parent.mkdir(parents=True, exist_ok=True)
         async with self._engine.begin() as connection:
-            await connection.run_sync(metadata.create_all)
+            await connection.run_sync(_create_schema)
 
     async def ping(self) -> bool:
         """Indica si la base de datos responde."""

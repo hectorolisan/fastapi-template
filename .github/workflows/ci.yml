@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # new vulnerabilities also appear when the code does not change
+  schedule:
+    - cron: "0 6 * * 1"
 
 permissions:
   contents: read
@@ -13,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mongo:
-        image: mongo:8
+        image: mongo:8@sha256:34be06c7f5c32c92e765027e9a06b6dd7765906e724a809e3e988155695bf236
         ports:
           - 27017:27017
         options: >-
@@ -28,7 +31,8 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: requirements*.txt
-      - run: pip install -r requirements-dev.txt
+      - run: pip install --require-hashes -r requirements-dev.txt
+      - run: pipx run pip-audit==2.10.1 -r requirements-dev.txt --disable-pip
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy

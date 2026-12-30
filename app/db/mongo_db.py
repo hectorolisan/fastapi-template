@@ -1,12 +1,13 @@
 import re
 from dataclasses import asdict
+from datetime import datetime
 from typing import Any
 
 from pymongo import AsyncMongoClient, ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
-from app.db.base import Database, DuplicateError, ItemRepository, UserRepository
+from app.db.base import Database, DuplicateError, ItemRepository, RevokedTokenRepository, UserRepository
 from app.models.item import Item, User
 from app.schemas.item import ItemResponse, ItemSearch, ItemUpdate
 
@@ -49,6 +50,25 @@ class MongoUserRepository(UserRepository):
     async def add(self, user: User) -> None:
         """Guarda un usuario."""
         await _insert(self._collection, user)
+
+    async def set_password(self, user_id: str, hashed_password: str) -> None:
+        """Cambia el hash de la contraseña de un usuario."""
+        await self._collection.update_one({"_id": user_id}, {"$set": {"hashed_password": hashed_password}})
+
+
+class MongoRevokedTokenRepository(RevokedTokenRepository):
+    """Tokens anulados en MongoDB. Un índice TTL borra los caducados."""
+
+    def __init__(self, collection: Collection) -> None:
+        self._collection = collection
+
+    async def add(self, token_id: str, expires_at: datetime) -> None:
+        """Anula un token."""
+        await self._collection.update_one({"_id": token_id}, {"$set": {"expires_at": expires_at}}, upsert=True)
+
+    async def contains(self, token_id: str) -> bool:
+        """Indica si un token está anulado."""
+        return await self._collection.find_one({"_id": token_id}) is not None
 
 
 class MongoItemRepository(ItemRepository):
@@ -110,11 +130,14 @@ class MongoDatabase(Database):
         self._database = self._client[name]
         self.users = MongoUserRepository(self._database["users"])
         self.items = MongoItemRepository(self._database["items"])
+        self.revoked_tokens = MongoRevokedTokenRepository(self._database["revoked_tokens"])
 
     async def connect(self) -> None:
         """Crea los índices que falten."""
         await self._database["users"].create_index("username", unique=True)
+        await self._database["users"].create_index("email", unique=True)
         await self._database["items"].create_index("owner_id")
+        await self._database["revoked_tokens"].create_index("expires_at", expireAfterSeconds=0)
 
     async def ping(self) -> bool:
         """Indica si la base de datos responde."""
