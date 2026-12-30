@@ -65,8 +65,8 @@ python -c "import secrets; print(secrets.token_hex(32))"     # Value for SECRET_
 | `MONGODB_DATABASE` | `fastapi_template` | MongoDB database name |
 | `SECRET_KEY` | Required | Key that signs the tokens, 32 characters or more |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Token lifetime, up to 1440 |
-| `SEED_ADMIN_PASSWORD` | Required by the seed | Password of the example user `admin` |
-| `SEED_DEMO_PASSWORD` | Required by the seed | Password of the example user `demo` |
+| `SEED_ADMIN_PASSWORD` | Required by the seed | Password of the example user `admin`, 15 characters or more |
+| `SEED_DEMO_PASSWORD` | Required by the seed | Password of the example user `demo`, 15 characters or more |
 
 ## Project Structure
 

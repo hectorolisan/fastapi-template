@@ -2,9 +2,10 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from app.core.config import Settings, get_settings
-from app.db.seed import main
+from app.db.seed import build_user, main
 from app.main import MAX_BODY_BYTES, app
 
 
@@ -70,3 +71,9 @@ def test_rejects_large_bodies_before_reading_them(client: TestClient) -> None:
         assert client.post(path, content=chunks(), headers=headers).status_code == 413
     form = {"username": "admin", "password": "x" * MAX_BODY_BYTES}
     assert client.post("/api/v1/auth/token", data=form).status_code == 413
+
+
+@pytest.mark.parametrize("password", [None, SecretStr("1"), SecretStr("1" * 20)])
+def test_seed_rejects_weak_passwords(password: SecretStr | None) -> None:
+    with pytest.raises(ValueError, match="SEED_ADMIN_PASSWORD"):
+        build_user("admin", password)
