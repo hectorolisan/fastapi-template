@@ -7,11 +7,11 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import login_limiter, register_limiter
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import CurrentSession, CurrentUser, create_access_token, hash_password, verify_password
 from app.db import DatabaseDep
 from app.db.base import DuplicateError
 from app.models.item import User
-from app.schemas.auth import Token, UserCreate, UserResponse
+from app.schemas.auth import PasswordChange, Token, UserCreate, UserResponse
 
 TOO_MANY: dict[int | str, dict[str, Any]] = {429: {"description": "Demasiadas peticiones desde la misma IP"}}
 
@@ -39,7 +39,7 @@ async def login(
             "Usuario o contraseña incorrectos",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return Token(access_token=create_access_token(user.id, settings))
+    return Token(access_token=create_access_token(user, settings))
 
 
 @router.post(
@@ -62,3 +62,32 @@ async def register(data: UserCreate, db: DatabaseDep) -> UserResponse:
     except DuplicateError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, "El nombre de usuario ya existe") from e
     return UserResponse.model_validate(user)
+
+
+@router.post(
+    "/logout",
+    summary="Cerrar sesión",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={401: {"description": "Falta el token o no es válido"}},
+)
+async def logout(session: CurrentSession, db: DatabaseDep) -> None:
+    """Anula el token con el que se hace la petición."""
+    await db.revoked_tokens.add(session.token_id, session.expires_at)
+
+
+@router.put(
+    "/password",
+    summary="Cambiar la contraseña",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(login_limiter)],
+    responses={
+        400: {"description": "La contraseña actual no es correcta"},
+        401: {"description": "Falta el token o no es válido"},
+    },
+)
+async def change_password(data: PasswordChange, user: CurrentUser, db: DatabaseDep) -> None:
+    """Cambia la contraseña y anula todos los tokens anteriores del usuario."""
+    if not await run_in_threadpool(verify_password, data.current_password.get_secret_value(), user):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña actual no es correcta")
+    hashed_password = await run_in_threadpool(hash_password, data.new_password.get_secret_value())
+    await db.users.set_password(user.id, hashed_password)

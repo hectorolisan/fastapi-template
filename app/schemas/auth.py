@@ -19,6 +19,9 @@ class Token(BaseModel):
     token_type: Literal["bearer"] = "bearer"
 
 
+NewPassword = Annotated[SecretStr, Field(min_length=8), AfterValidator(check_password)]
+
+
 class UserCreate(BaseModel):
     """Datos para registrar un usuario."""
 
@@ -26,7 +29,16 @@ class UserCreate(BaseModel):
 
     username: str = Field(min_length=3, max_length=50, pattern=r"^[A-Za-z0-9_-]+$", examples=["nuevo-usuario"])
     email: EmailStr
-    password: Annotated[SecretStr, Field(min_length=8), AfterValidator(check_password)]
+    password: NewPassword
+
+
+class PasswordChange(BaseModel):
+    """Datos para cambiar la contraseña."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: SecretStr
+    new_password: NewPassword
 
 
 class UserResponse(BaseModel):

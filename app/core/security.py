@@ -1,5 +1,9 @@
+import hashlib
+import hmac
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from uuid import uuid4
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -45,30 +49,51 @@ def verify_password(password: str, user: User | None) -> bool:
     return bool(pwd_context.verify(password, user.hashed_password))
 
 
-def create_access_token(subject: str, settings: Settings) -> str:
+def _password_mark(user: User, settings: Settings) -> str:
+    # changes with the password, so every token issued before stops working
+    key = settings.secret_key.get_secret_value().encode()
+    return hmac.new(key, f"password:{user.hashed_password}".encode(), hashlib.sha256).hexdigest()
+
+
+def create_access_token(user: User, settings: Settings) -> str:
     """Genera un JWT firmado.
 
     Args:
-        subject: ID del usuario, guardado en `sub`.
+        user: Usuario al que identifica el token. Su ID se guarda en `sub`.
         settings: Configuración con la clave y la expiración.
 
     Returns:
         El token codificado.
     """
     now = datetime.now(UTC)
-    payload = {"sub": subject, "iat": now, "exp": now + timedelta(minutes=settings.access_token_expire_minutes)}
+    payload = {
+        "sub": user.id,
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
+        "jti": str(uuid4()),
+        "pwd": _password_mark(user, settings),
+    }
     return jwt.encode(payload, settings.secret_key.get_secret_value(), algorithm=ALGORITHM)
 
 
-async def get_current_user(
+@dataclass(frozen=True, slots=True)
+class Session:
+    """Usuario autenticado y datos de su token."""
+
+    user: User
+    token_id: str
+    expires_at: datetime
+
+
+async def get_session(
     token: Annotated[str, Depends(oauth2_scheme)],
     settings: Annotated[Settings, Depends(get_settings)],
     db: DatabaseDep,
-) -> User:
-    """Obtiene el usuario del JWT.
+) -> Session:
+    """Obtiene la sesión del JWT.
 
     Raises:
-        HTTPException: 401 si el token no es válido, ha caducado o su usuario ya no existe.
+        HTTPException: 401 si el token no es válido, ha caducado, está anulado o es anterior a un cambio de contraseña.
     """
     unauthorized = HTTPException(
         status.HTTP_401_UNAUTHORIZED, "Credenciales no válidas", headers={"WWW-Authenticate": "Bearer"}
@@ -78,25 +103,30 @@ async def get_current_user(
             token,
             settings.secret_key.get_secret_value(),
             algorithms=[ALGORITHM],
-            options={"require": ["exp", "sub"]},
+            options={"require": ["exp", "sub", "jti", "pwd"]},
         )
     except jwt.InvalidTokenError as e:
         raise unauthorized from e
     user = await db.users.get_by_id(payload["sub"])
-    if user is None:
+    if user is None or not hmac.compare_digest(payload["pwd"], _password_mark(user, settings)):
         raise unauthorized
-    return user
+    if await db.revoked_tokens.contains(payload["jti"]):
+        raise unauthorized
+    return Session(user, payload["jti"], datetime.fromtimestamp(payload["exp"], UTC))
 
 
-async def get_current_active_user(user: Annotated[User, Depends(get_current_user)]) -> User:
+CurrentSession = Annotated[Session, Depends(get_session)]
+
+
+async def get_current_active_user(session: CurrentSession) -> User:
     """Obtiene el usuario del JWT si está activo.
 
     Raises:
         HTTPException: 403 si el usuario está desactivado.
     """
-    if not user.is_active:
+    if not session.user.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Usuario desactivado")
-    return user
+    return session.user
 
 
 CurrentUser = Annotated[User, Depends(get_current_active_user)]
