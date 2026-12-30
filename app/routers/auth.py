@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -6,16 +6,24 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import login_limiter, register_limiter
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db import DatabaseDep
 from app.db.base import DuplicateError
 from app.models.item import User
 from app.schemas.auth import Token, UserCreate, UserResponse
 
-router = APIRouter(prefix="/auth", tags=["Auth"])
+TOO_MANY: dict[int | str, dict[str, Any]] = {429: {"description": "Demasiadas peticiones desde la misma IP"}}
+
+router = APIRouter(prefix="/auth", tags=["Auth"], responses=TOO_MANY)
 
 
-@router.post("/token", summary="Obtener un token", responses={401: {"description": "Usuario o contraseña incorrectos"}})
+@router.post(
+    "/token",
+    summary="Obtener un token",
+    dependencies=[Depends(login_limiter)],
+    responses={401: {"description": "Usuario o contraseña incorrectos"}},
+)
 async def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     settings: Annotated[Settings, Depends(get_settings)],
@@ -38,6 +46,7 @@ async def login(
     "/register",
     summary="Registrar un usuario",
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(register_limiter)],
     responses={409: {"description": "El nombre de usuario ya existe"}},
 )
 async def register(data: UserCreate, db: DatabaseDep) -> UserResponse:
