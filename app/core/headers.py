@@ -14,7 +14,7 @@ HEADERS = {
 
 
 async def add_security_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-    """Añade las cabeceras de seguridad que la respuesta no defina."""
+    """Add the security headers that the response does not set."""
     response = await call_next(request)
     for name, value in HEADERS.items():
         response.headers.setdefault(name, value)

@@ -17,12 +17,12 @@ if isinstance(sys.stdout, io.TextIOWrapper):
 
 
 def print_styled(message: str, error_type: str | None = None, color: str = "white") -> None:
-    """Imprime un mensaje con estilo usando rich."""
+    """Print a styled message with rich."""
     console.print(f"[{color}]{f'❌ ({error_type}) ' if error_type else ''}{escape(message)}[/{color}]")
 
 
 def handle_errors(error_message: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
-    """Decorador para manejar excepciones y mostrar errores con estilo."""
+    """Decorator that handles exceptions and shows styled errors."""
 
     def decorator(func: Callable[P, R]) -> Callable[P, R]:
         @wraps(func)

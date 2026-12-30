@@ -30,7 +30,7 @@ async def _insert(collection: Collection, record: User | Item) -> None:
 
 
 class MongoUserRepository(UserRepository):
-    """Usuarios en MongoDB."""
+    """Users in MongoDB."""
 
     def __init__(self, collection: Collection) -> None:
         self._collection = collection
@@ -40,39 +40,39 @@ class MongoUserRepository(UserRepository):
         return User(**_with_id(document)) if document else None
 
     async def get_by_id(self, user_id: str) -> User | None:
-        """Busca un usuario por ID."""
+        """Find a user by ID."""
         return await self._find({"_id": user_id})
 
     async def get_by_username(self, username: str) -> User | None:
-        """Busca un usuario por nombre de usuario."""
+        """Find a user by username."""
         return await self._find({"username": username})
 
     async def add(self, user: User) -> None:
-        """Guarda un usuario."""
+        """Store a user."""
         await _insert(self._collection, user)
 
     async def set_password(self, user_id: str, hashed_password: str) -> None:
-        """Cambia el hash de la contraseña de un usuario."""
+        """Change the password hash of a user."""
         await self._collection.update_one({"_id": user_id}, {"$set": {"hashed_password": hashed_password}})
 
 
 class MongoRevokedTokenRepository(RevokedTokenRepository):
-    """Tokens anulados en MongoDB. Un índice TTL borra los caducados."""
+    """Revoked tokens in MongoDB. A TTL index deletes the expired ones."""
 
     def __init__(self, collection: Collection) -> None:
         self._collection = collection
 
     async def add(self, token_id: str, expires_at: datetime) -> None:
-        """Anula un token."""
+        """Revoke a token."""
         await self._collection.update_one({"_id": token_id}, {"$set": {"expires_at": expires_at}}, upsert=True)
 
     async def contains(self, token_id: str) -> bool:
-        """Indica si un token está anulado."""
+        """Tell if a token is revoked."""
         return await self._collection.find_one({"_id": token_id}) is not None
 
 
 class MongoItemRepository(ItemRepository):
-    """Artículos en MongoDB."""
+    """Items in MongoDB."""
 
     def __init__(self, collection: Collection) -> None:
         self._collection = collection
@@ -82,11 +82,11 @@ class MongoItemRepository(ItemRepository):
         return [ItemResponse(**_with_id(document)) async for document in cursor]
 
     async def get_all(self, skip: int = 0, limit: int = 10) -> list[ItemResponse]:
-        """Lista los artículos ordenados por ID."""
+        """List the items sorted by ID."""
         return await self._list(skip, limit, {})
 
     async def search(self, filters: ItemSearch) -> list[ItemResponse]:
-        """Lista los artículos que cumplen todos los filtros."""
+        """List the items that match every filter."""
         conditions: Document = {}
         if filters.name is not None:
             conditions["name"] = {"$regex": re.escape(filters.name), "$options": "i"}
@@ -102,28 +102,28 @@ class MongoItemRepository(ItemRepository):
         return await self._list(filters.skip, filters.limit, conditions)
 
     async def get_by_id(self, item_id: str) -> ItemResponse | None:
-        """Busca un artículo por ID."""
+        """Find an item by ID."""
         document = await self._collection.find_one({"_id": item_id})
         return ItemResponse(**_with_id(document)) if document else None
 
     async def add(self, item: Item) -> None:
-        """Guarda un artículo que ya tiene ID."""
+        """Store an item that already has an ID."""
         await _insert(self._collection, item)
 
     async def update(self, item_id: str, item: ItemUpdate) -> ItemResponse | None:
-        """Reemplaza los campos editables."""
+        """Replace the editable fields."""
         document = await self._collection.find_one_and_update(
             {"_id": item_id}, {"$set": item.model_dump()}, return_document=ReturnDocument.AFTER
         )
         return ItemResponse(**_with_id(document)) if document else None
 
     async def delete(self, item_id: str) -> bool:
-        """Elimina un artículo."""
+        """Delete an item."""
         return (await self._collection.delete_one({"_id": item_id})).deleted_count > 0
 
 
 class MongoDatabase(Database):
-    """Base de datos MongoDB."""
+    """MongoDB database."""
 
     def __init__(self, url: str, name: str) -> None:
         self._client: AsyncMongoClient[Document] = AsyncMongoClient(url, serverSelectionTimeoutMS=SERVER_TIMEOUT_MS)
@@ -133,14 +133,14 @@ class MongoDatabase(Database):
         self.revoked_tokens = MongoRevokedTokenRepository(self._database["revoked_tokens"])
 
     async def connect(self) -> None:
-        """Crea los índices que falten."""
+        """Create the missing indexes."""
         await self._database["users"].create_index("username", unique=True)
         await self._database["users"].create_index("email", unique=True)
         await self._database["items"].create_index("owner_id")
         await self._database["revoked_tokens"].create_index("expires_at", expireAfterSeconds=0)
 
     async def ping(self) -> bool:
-        """Indica si la base de datos responde."""
+        """Tell if the database responds."""
         try:
             await self._client.admin.command("ping")
         except PyMongoError:
@@ -148,5 +148,5 @@ class MongoDatabase(Database):
         return True
 
     async def close(self) -> None:
-        """Cierra las conexiones."""
+        """Close the connections."""
         await self._client.close()

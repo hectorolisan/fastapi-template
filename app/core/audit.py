@@ -7,12 +7,12 @@ logger = logging.getLogger("app.security")
 
 
 def log_event(request: Request, event: str, user: str | None = None) -> None:
-    """Registra un evento de seguridad, sin contraseñas ni tokens.
+    """Log a security event, without passwords or tokens.
 
     Args:
-        request: Petición que lo causa.
-        event: Nombre del evento.
-        user: Usuario implicado. Si falta, el que haya autenticado la petición.
+        request: Request that causes it.
+        event: Name of the event.
+        user: User involved. By default, the one that authenticated the request.
     """
     entry = {
         "event": event,

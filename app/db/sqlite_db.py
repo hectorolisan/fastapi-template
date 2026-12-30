@@ -88,7 +88,7 @@ async def _insert(engine: AsyncEngine, table: Table, record: User | Item) -> Non
 
 
 class SQLiteUserRepository(UserRepository):
-    """Usuarios en SQLite."""
+    """Users in SQLite."""
 
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -99,31 +99,31 @@ class SQLiteUserRepository(UserRepository):
         return User(**row._mapping) if row else None
 
     async def get_by_id(self, user_id: str) -> User | None:
-        """Busca un usuario por ID."""
+        """Find a user by ID."""
         return await self._find(users.c.id == user_id)
 
     async def get_by_username(self, username: str) -> User | None:
-        """Busca un usuario por nombre de usuario."""
+        """Find a user by username."""
         return await self._find(users.c.username == username)
 
     async def add(self, user: User) -> None:
-        """Guarda un usuario."""
+        """Store a user."""
         await _insert(self._engine, users, user)
 
     async def set_password(self, user_id: str, hashed_password: str) -> None:
-        """Cambia el hash de la contraseña de un usuario."""
+        """Change the password hash of a user."""
         async with self._engine.begin() as connection:
             await connection.execute(update(users).where(users.c.id == user_id).values(hashed_password=hashed_password))
 
 
 class SQLiteRevokedTokenRepository(RevokedTokenRepository):
-    """Tokens anulados en SQLite."""
+    """Revoked tokens in SQLite."""
 
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
     async def add(self, token_id: str, expires_at: datetime) -> None:
-        """Anula un token y olvida los caducados."""
+        """Revoke a token and forget the expired ones."""
         new_token = sqlite.insert(revoked_tokens).values(id=token_id, expires_at=int(expires_at.timestamp()))
         now = int(datetime.now(UTC).timestamp())
         async with self._engine.begin() as connection:
@@ -131,14 +131,14 @@ class SQLiteRevokedTokenRepository(RevokedTokenRepository):
             await connection.execute(new_token.on_conflict_do_nothing())
 
     async def contains(self, token_id: str) -> bool:
-        """Indica si un token está anulado."""
+        """Tell if a token is revoked."""
         query = select(revoked_tokens.c.id).where(revoked_tokens.c.id == token_id)
         async with self._engine.connect() as connection:
             return (await connection.execute(query)).first() is not None
 
 
 class SQLiteItemRepository(ItemRepository):
-    """Artículos en SQLite."""
+    """Items in SQLite."""
 
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -149,11 +149,11 @@ class SQLiteItemRepository(ItemRepository):
             return [ItemResponse.model_validate(row) for row in await connection.execute(query)]
 
     async def get_all(self, skip: int = 0, limit: int = 10) -> list[ItemResponse]:
-        """Lista los artículos ordenados por ID."""
+        """List the items sorted by ID."""
         return await self._list(skip, limit)
 
     async def search(self, filters: ItemSearch) -> list[ItemResponse]:
-        """Lista los artículos que cumplen todos los filtros."""
+        """List the items that match every filter."""
         conditions: list[ColumnElement[bool]] = []
         if filters.name is not None:
             conditions.append(func.lower(items.c.name).contains(filters.name.lower(), autoescape=True))
@@ -166,30 +166,30 @@ class SQLiteItemRepository(ItemRepository):
         return await self._list(filters.skip, filters.limit, *conditions)
 
     async def get_by_id(self, item_id: str) -> ItemResponse | None:
-        """Busca un artículo por ID."""
+        """Find an item by ID."""
         found = await self._list(0, 1, items.c.id == item_id)
         return found[0] if found else None
 
     async def add(self, item: Item) -> None:
-        """Guarda un artículo que ya tiene ID."""
+        """Store an item that already has an ID."""
         await _insert(self._engine, items, item)
 
     async def update(self, item_id: str, item: ItemUpdate) -> ItemResponse | None:
-        """Reemplaza los campos editables."""
+        """Replace the editable fields."""
         query = update(items).where(items.c.id == item_id).values(**item.model_dump()).returning(*items.c)
         async with self._engine.begin() as connection:
             row = (await connection.execute(query)).one_or_none()
         return ItemResponse.model_validate(row) if row else None
 
     async def delete(self, item_id: str) -> bool:
-        """Elimina un artículo."""
+        """Delete an item."""
         async with self._engine.begin() as connection:
             result = await connection.execute(delete(items).where(items.c.id == item_id))
         return result.rowcount > 0
 
 
 class SQLiteDatabase(Database):
-    """Base de datos SQLite."""
+    """SQLite database."""
 
     def __init__(self, path: str) -> None:
         self._path = Path(path)
@@ -200,13 +200,13 @@ class SQLiteDatabase(Database):
         self.revoked_tokens = SQLiteRevokedTokenRepository(self._engine)
 
     async def connect(self) -> None:
-        """Crea el archivo, las tablas y los índices que falten."""
+        """Create the missing file, tables and indexes."""
         self._path.parent.mkdir(parents=True, exist_ok=True)
         async with self._engine.begin() as connection:
             await connection.run_sync(_create_schema)
 
     async def ping(self) -> bool:
-        """Indica si la base de datos responde."""
+        """Tell if the database responds."""
         try:
             async with self._engine.connect() as connection:
                 await connection.execute(text("SELECT 1"))
@@ -215,5 +215,5 @@ class SQLiteDatabase(Database):
         return True
 
     async def close(self) -> None:
-        """Cierra las conexiones."""
+        """Close the connections."""
         await self._engine.dispose()

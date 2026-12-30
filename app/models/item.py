@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class User:
-    """Usuario de la aplicación."""
+    """User of the application."""
 
     id: str
     username: str
@@ -14,7 +14,7 @@ class User:
 
 @dataclass(frozen=True, slots=True)
 class Item:
-    """Artículo que pertenece a un usuario."""
+    """Item that belongs to a user."""
 
     id: str
     name: str

@@ -56,6 +56,10 @@ nav { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 36px; }
 .button.primary:hover { opacity: 0.9; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
+header div { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+#language { color: var(--muted-foreground); font-size: 13px; text-underline-offset: 2px; }
+#language:hover { color: var(--foreground); }
+
 .status {
   display: flex;
   align-items: center;

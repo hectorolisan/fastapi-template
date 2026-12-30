@@ -25,15 +25,15 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token")
 
 
 def is_hashable(password: str) -> bool:
-    """Indica si bcrypt puede procesar la contraseña completa, sin truncarla."""
+    """Tell if bcrypt can process the whole password, without truncating it."""
     return len(password.encode()) <= MAX_PASSWORD_BYTES and "\0" not in password
 
 
 def check_new_password(password: str) -> None:
-    """Comprueba que una contraseña nueva sea segura.
+    """Check that a new password is safe.
 
     Raises:
-        ValueError: Si es corta, demasiado larga o fácil de adivinar.
+        ValueError: If it is short, too long or easy to guess.
     """
     if len(password) < MIN_PASSWORD_LENGTH:
         raise ValueError(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres")
@@ -46,19 +46,19 @@ def check_new_password(password: str) -> None:
 
 
 def hash_password(password: str) -> str:
-    """Genera el hash bcrypt de una contraseña."""
+    """Create the bcrypt hash of a password."""
     return str(pwd_context.hash(password))
 
 
 def verify_password(password: str, user: User | None) -> bool:
-    """Comprueba la contraseña de un usuario.
+    """Check the password of a user.
 
     Args:
-        password: Contraseña en texto plano.
-        user: Usuario encontrado, o `None` si no existe.
+        password: Plain text password.
+        user: User found, or `None` if it does not exist.
 
     Returns:
-        `True` solo si el usuario existe y la contraseña coincide.
+        `True` only if the user exists and the password matches.
     """
     if user is None or not is_hashable(password):
         # same cost as a real check: response time must not reveal which users exist
@@ -74,14 +74,14 @@ def _password_mark(user: User, settings: Settings) -> str:
 
 
 def create_access_token(user: User, settings: Settings) -> str:
-    """Genera un JWT firmado.
+    """Create a signed JWT.
 
     Args:
-        user: Usuario al que identifica el token. Su ID se guarda en `sub`.
-        settings: Configuración con la clave y la expiración.
+        user: User that the token identifies. Its ID goes in `sub`.
+        settings: Settings with the key and the lifetime.
 
     Returns:
-        El token codificado.
+        The encoded token.
     """
     now = datetime.now(UTC)
     payload = {
@@ -96,7 +96,7 @@ def create_access_token(user: User, settings: Settings) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Session:
-    """Usuario autenticado y datos de su token."""
+    """Authenticated user and data of its token."""
 
     user: User
     token_id: str
@@ -109,10 +109,10 @@ async def get_session(
     settings: Annotated[Settings, Depends(get_settings)],
     db: DatabaseDep,
 ) -> Session:
-    """Obtiene la sesión del JWT.
+    """Get the session of the JWT.
 
     Raises:
-        HTTPException: 401 si el token no es válido, ha caducado, está anulado o es anterior a un cambio de contraseña.
+        HTTPException: 401 if the token is invalid, expired, revoked or older than a password change.
     """
     unauthorized = HTTPException(
         status.HTTP_401_UNAUTHORIZED, "Credenciales no válidas", headers={"WWW-Authenticate": "Bearer"}
@@ -139,10 +139,10 @@ CurrentSession = Annotated[Session, Depends(get_session)]
 
 
 async def get_current_active_user(session: CurrentSession) -> User:
-    """Obtiene el usuario del JWT si está activo.
+    """Get the user of the JWT if it is active.
 
     Raises:
-        HTTPException: 403 si el usuario está desactivado.
+        HTTPException: 403 if the user is inactive.
     """
     if not session.user.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Usuario desactivado")

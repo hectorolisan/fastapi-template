@@ -6,7 +6,7 @@ from app.core.security import check_new_password
 
 
 def check_password(password: SecretStr) -> SecretStr:
-    """Aplica la política de contraseñas nuevas."""
+    """Apply the policy for new passwords."""
     check_new_password(password.get_secret_value())
     return password
 

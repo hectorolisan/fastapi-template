@@ -11,6 +11,7 @@
 - Rate limiting by IP on login and registration
 - Only the owner of an item can change or delete it
 - Custom OpenAPI schema with metadata, tags, external docs and logo
+- API messages, documentation and welcome page in Spanish and English
 - Same seed data for both databases
 - Error handling with styled terminal messages in the seed script
 
@@ -80,6 +81,7 @@ fastapi-template/
 │   ├── core/
 │   │   ├── audit.py         # Security event log
 │   │   ├── config.py        # Settings read from .env
+│   │   ├── i18n.py          # Language detection and translations
 │   │   ├── headers.py       # Security headers
 │   │   ├── rate_limit.py    # Requests allowed per IP
 │   │   └── security.py      # OAuth2, JWT and password hashing
@@ -99,7 +101,7 @@ fastapi-template/
 │   ├── schemas/
 │   │   ├── auth.py          # Token and user schemas
 │   │   └── item.py          # Item schemas and search filters
-│   ├── static/              # Welcome page, styles, fonts and logo
+│   ├── static/              # Welcome page, styles, fonts, logo and translations
 │   └── main.py              # App, metadata, custom OpenAPI and static files
 ├── tests/                   # Pytest suite, run against each database
 ├── public/                  # README cover
@@ -186,6 +188,12 @@ Both containers run without root, without extra privileges and with a read-only 
 Malformed JSON returns `400`, invalid data returns `422` and a body over 64 KB returns `413`. Endpoints with auth also return `401` without a valid token and `403` if the user is inactive.
 
 New passwords need 15 characters or more, up to 72 bytes, and cannot be only digits or a repeated text. Usernames and emails are unique and ignore case. The API does not verify that the email belongs to the user.
+
+### Languages
+
+The API answers in Spanish or English according to the `Accept-Language` header, and in Spanish if it asks for neither. `?lang=es` or `?lang=en` in the URL takes priority, also in `/docs` and `/redoc`. The generic validation messages of Pydantic are always in English.
+
+The source texts are in Spanish and `app/static/locales/en.json` translates them. The tests fail if the documentation or the welcome page has a text without a translation.
 
 ### Rate limiting
 
