@@ -1,0 +1,101 @@
+@font-face { font-family: Poppins; font-weight: 400; font-display: swap; src: url("fonts/poppins-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: Poppins; font-weight: 600; font-display: swap; src: url("fonts/poppins-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; font-display: swap; src: url("fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 400; font-display: swap; src: url("fonts/geist-mono-latin-400-normal.woff2") format("woff2"); }
+
+/* same tokens as analytics-dashboard */
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#fafafa, #0a0a0a);
+  --foreground: light-dark(#0a0a0a, #fafafa);
+  --card: light-dark(#fff, #171717);
+  --muted: light-dark(#f5f5f5, #262626);
+  --muted-foreground: light-dark(#737373, #a1a1a1);
+  --border: light-dark(#e5e5e5, rgb(255 255 255 / 0.1));
+  --primary: light-dark(#0f766e, #14b8a6);
+  --primary-foreground: light-dark(#fff, #042f2e);
+  --good: light-dark(#006300, #0ca30c);
+  --bad: light-dark(#d03b3b, #e66767);
+  --blue: light-dark(#2a78d6, #3987e5);
+  --orange: light-dark(#b8501f, #eb8a4e);
+  --violet: light-dark(#6250d6, #9085e9);
+  --mono: "Geist Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font: 400 16px/1.6 Poppins, system-ui, sans-serif;
+}
+
+main { flex: 1; width: 100%; max-width: 960px; margin: 0 auto; padding: 48px 24px 32px; }
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+h1, h2 { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; }
+h1 { font-size: clamp(36px, 7vw, 56px); }
+h2 { padding: 20px 20px 12px; font-size: 20px; }
+.lead { max-width: 60ch; margin: 16px 0 24px; color: var(--muted-foreground); }
+nav { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 36px; }
+
+.button {
+  padding: 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+.button:hover { background: var(--muted); }
+.button.primary { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
+.button.primary:hover { opacity: 0.9; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 13px;
+}
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted-foreground); }
+.status[data-state="ok"]::before { background: var(--good); }
+.status[data-state="error"]::before { background: var(--bad); }
+
+.card { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 10px 20px; border-top: 1px solid var(--border); text-align: left; white-space: nowrap; }
+th { color: var(--muted-foreground); font-weight: 400; font-size: 12px; }
+td:nth-child(2) { font-family: var(--mono); font-size: 13px; }
+td b { font: 400 12px var(--mono); color: var(--method); }
+.get { --method: var(--blue); }
+.post { --method: var(--good); }
+.put { --method: var(--orange); }
+.delete { --method: var(--bad); }
+.head { --method: var(--muted-foreground); }
+.query { --method: var(--violet); }
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  color: var(--muted-foreground);
+  font: 400 11px var(--mono);
+  letter-spacing: 0.1em;
+}
+footer a { color: inherit; text-underline-offset: 2px; }
+footer a:hover { color: var(--foreground); }
+.code { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; }
+.code:hover { background: var(--muted); }
