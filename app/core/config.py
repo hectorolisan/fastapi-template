@@ -12,6 +12,7 @@ class Settings(BaseSettings):
 
     Attributes:
         db_engine: Motor de base de datos activo.
+        docs_enabled: Si se publican `/docs`, `/redoc` y el esquema de OpenAPI.
         sqlite_path: Ruta del archivo SQLite.
         mongodb_url: URL de conexión a MongoDB (puede incluir credenciales).
         mongodb_database: Nombre de la base de datos en MongoDB.
@@ -25,6 +26,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore", hide_input_in_errors=True)
 
     db_engine: DatabaseEngine = "sqlite"
+    docs_enabled: bool = True
     sqlite_path: str = "data/app.db"
     mongodb_url: SecretStr = SecretStr("mongodb://localhost:27017")
     mongodb_database: str = "fastapi_template"

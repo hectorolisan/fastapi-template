@@ -77,3 +77,28 @@ def test_rejects_large_bodies_before_reading_them(client: TestClient) -> None:
 def test_seed_rejects_weak_passwords(password: SecretStr | None) -> None:
     with pytest.raises(ValueError, match="SEED_ADMIN_PASSWORD"):
         build_user("admin", password)
+
+
+def test_security_headers(client: TestClient) -> None:
+    for path in ("/static/index.html", "/api/v1/status", "/api/v1/items", "/missing"):
+        headers = client.get(path).headers
+        assert headers["X-Content-Type-Options"] == "nosniff"
+        assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
+        assert "Strict-Transport-Security" not in headers
+    response = client.get("https://testserver/api/v1/status")
+    assert "Strict-Transport-Security" in response.headers
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_docs_pin_their_assets(client: TestClient) -> None:
+    for path in ("/docs", "/redoc"):
+        response = client.get(path)
+        assert response.text.count("https://cdn.jsdelivr.net") == response.text.count('integrity="sha384-')
+        assert "script-src 'unsafe-inline'" not in response.headers["Content-Security-Policy"]
+
+
+def test_docs_can_be_disabled(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DOCS_ENABLED", "false")
+    get_settings.cache_clear()
+    for path in ("/docs", "/redoc", "/api/v1/openapi.json"):
+        assert client.get(path).status_code == 404

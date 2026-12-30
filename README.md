@@ -7,6 +7,7 @@
 - Injection protection: parameterized SQL, strict Pydantic schemas and validated paths and queries
 - Logout and password change that revoke the tokens
 - Security log in JSON for logins, registrations, password changes and denied requests
+- Security headers, including a strict Content Security Policy
 - Rate limiting by IP on login and registration
 - Only the owner of an item can change or delete it
 - Custom OpenAPI schema with metadata, tags, external docs and logo
@@ -60,6 +61,7 @@ python -c "import secrets; print(secrets.token_hex(32))"     # Random value for 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `DB_ENGINE` | `sqlite` | Active database: `sqlite` or `mongodb` |
+| `DOCS_ENABLED` | `true` | Serves `/docs`, `/redoc` and the OpenAPI schema |
 | `SQLITE_PATH` | `data/app.db` | SQLite file |
 | `MONGODB_URL` | `mongodb://localhost:27017` | MongoDB connection URL |
 | `MONGO_ROOT_PASSWORD` | Required by Docker Compose | Password of the MongoDB administrator |
@@ -78,6 +80,7 @@ fastapi-template/
 │   ├── core/
 │   │   ├── audit.py         # Security event log
 │   │   ├── config.py        # Settings read from .env
+│   │   ├── headers.py       # Security headers
 │   │   ├── rate_limit.py    # Requests allowed per IP
 │   │   └── security.py      # OAuth2, JWT and password hashing
 │   ├── db/
@@ -90,6 +93,7 @@ fastapi-template/
 │   │   └── item.py          # Domain classes: User and Item
 │   ├── routers/
 │   │   ├── auth.py          # Login, logout, registration and password change
+│   │   ├── docs.py          # Swagger UI, ReDoc and OpenAPI schema
 │   │   ├── health.py        # Healthcheck
 │   │   └── items.py         # CRUD, HEAD and QUERY
 │   ├── schemas/
@@ -197,6 +201,10 @@ The API writes one JSON line per security event to the standard error output, wi
 ```
 
 The events are `login`, `register`, `logout`, `password_changed`, `password_change_failed`, `unauthenticated`, `forbidden` and `rate_limited`. In production, send this output to a log service that the server cannot modify.
+
+### HTTPS
+
+The API does not handle TLS. In production, put it behind a reverse proxy that redirects HTTP to HTTPS and sends `X-Forwarded-Proto`. With `FORWARDED_ALLOW_IPS` set, the API then adds the `Strict-Transport-Security` header.
 
 ### Example
 

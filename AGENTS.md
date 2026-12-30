@@ -32,6 +32,7 @@ CI (`.github/workflows/ci.yml`) runs lint, format check, mypy and the tests on b
 - **Rate limiting**: `app/core/rate_limit.py`, by IP (by /64 in IPv6), plus failed logins by account. It is in memory, so each process counts on its own. The `client` fixture resets it.
 - **Validation errors**: the handler in `app/main.py` returns 400 for malformed JSON and 422 otherwise. It never returns the rejected input, which may be a password.
 - **OpenAPI**: `custom_openapi()` adds the logo. The schema is declared as 3.2 because 3.1 has no `QUERY` method, and `SEARCH_BODY` in `routers/items.py` documents its body because FastAPI leaves it out.
+- **Docs**: `app/routers/docs.py` serves Swagger UI and ReDoc with exact versions, SRI hashes and their own CSP. Update the version and the hash together.
 - **`decorators.py`** is shared with other Python projects. `handle_errors` exits the process, so use it only in scripts, never in endpoints.
 
 ## Conventions
