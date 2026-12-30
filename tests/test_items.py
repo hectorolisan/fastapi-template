@@ -106,7 +106,13 @@ def test_search(client: TestClient, admin: Headers, filters: dict[str, object], 
 
 @pytest.mark.parametrize(
     "filters",
-    [{"name": {"$ne": None}}, {"$where": "1"}, {"min_price": {"$gt": 0}}, {"min_price": 2, "max_price": 1}],
+    [
+        {"name": {"$ne": None}},
+        {"name": "a\0b"},
+        {"$where": "1"},
+        {"min_price": {"$gt": 0}},
+        {"min_price": 2, "max_price": 1},
+    ],
 )
 def test_search_rejects_injection_and_bad_ranges(
     client: TestClient, admin: Headers, filters: dict[str, object]
@@ -117,7 +123,11 @@ def test_search_rejects_injection_and_bad_ranges(
 @pytest.mark.parametrize(
     "body",
     ['{"name": "ab", "price": 1}', '{"name": "abc", "price": 0}', '{"name": "abc", "price": NaN}']
-    + ['{"name": "abc", "price": Infinity}', '{"name": "abc", "price": 1, "owner_id": "user-demo"}'],
+    + [
+        r'{"name": "abc\u0000", "price": 1}',
+        '{"name": "abc", "price": Infinity}',
+        '{"name": "abc", "price": 1, "owner_id": "user-demo"}',
+    ],
 )
 def test_create_rejects_invalid_data(client: TestClient, admin: Headers, body: str) -> None:
     headers = admin | {"Content-Type": "application/json"}

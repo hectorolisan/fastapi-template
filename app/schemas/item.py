@@ -4,6 +4,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # id is a UUID string, valid in both engines, so MongoDB ObjectId is not used
 ID_PATTERN = r"^[A-Za-z0-9-]{1,36}$"
+# MongoDB rejects null characters in $regex
+NO_NULLS = r"^[^\x00]*$"
 MAX_SKIP = 1_000_000
 MAX_LIMIT = 100
 
@@ -16,8 +18,10 @@ class ItemBase(BaseModel):
     # extra fields are rejected, so MongoDB operators such as $ne never reach a query
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    name: str = Field(min_length=3, max_length=50, examples=["Ratón inalámbrico"])
-    description: str | None = Field(default=None, max_length=500, examples=["Sensor óptico de 8000 DPI"])
+    name: str = Field(min_length=3, max_length=50, pattern=NO_NULLS, examples=["Ratón inalámbrico"])
+    description: str | None = Field(
+        default=None, max_length=500, pattern=NO_NULLS, examples=["Sensor óptico de 8000 DPI"]
+    )
     price: float = Field(gt=0, allow_inf_nan=False, examples=[49.99])
     tax: Amount | None = Field(default=None, examples=[21.0])
 
@@ -48,7 +52,9 @@ class ItemSearch(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    name: str | None = Field(default=None, min_length=1, max_length=50, description="Texto contenido en el nombre")
+    name: str | None = Field(
+        default=None, min_length=1, max_length=50, pattern=NO_NULLS, description="Texto contenido en el nombre"
+    )
     min_price: Amount | None = None
     max_price: Amount | None = None
     owner_id: str | None = Field(default=None, pattern=ID_PATTERN)
