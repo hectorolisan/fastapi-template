@@ -3,7 +3,9 @@ services:
     build: .
     env_file: .env
     environment:
-      MONGODB_URL: mongodb://mongo:27017
+      MONGODB_URL: mongodb://api:${MONGO_API_PASSWORD:?set it in .env}@mongo:27017/${MONGODB_DATABASE:-fastapi_template}
+      # env_file includes it, but only MongoDB needs it
+      MONGO_ROOT_PASSWORD: ""
       TZ: Atlantic/Canary
     ports:
       - "127.0.0.1:8000:8000"
@@ -18,13 +20,18 @@ services:
     image: mongo:8
     environment:
       TZ: Atlantic/Canary
-    # no password: keep the port on localhost only
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set it in .env}
+      MONGO_API_PASSWORD: ${MONGO_API_PASSWORD:?set it in .env}
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-fastapi_template}
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
       - mongo-data:/data/db
+      - ./docker/mongo-init.js:/docker-entrypoint-initdb.d/init.js:ro
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      # by hostname: while it creates the users, MongoDB only listens on localhost
+      test: ["CMD", "mongosh", "mongodb://mongo:27017", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
       timeout: 5s
       retries: 10

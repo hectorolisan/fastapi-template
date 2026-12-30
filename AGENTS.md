@@ -16,7 +16,7 @@ Use the virtual environment in `.venv`.
 - `ruff check .` and `ruff format .`: lint and format
 - `mypy`: strict type checking
 - `pytest`: tests. The MongoDB half is skipped unless `TEST_MONGODB_URL` is set
-- `docker compose up -d mongo`: local MongoDB
+- `docker compose up -d mongo`: local MongoDB, with the passwords from `.env`. Its user `api` cannot create test databases: run the tests against a disposable `mongo` container
 
 CI (`.github/workflows/ci.yml`) runs lint, format check, mypy and the tests on both databases. There is no Dependabot: dependencies are pinned and updated by hand. Avoid versions published less than a day ago.
 

@@ -48,11 +48,11 @@ source .venv/bin/activate     # Linux/macOS
 pip install -r requirements.txt
 ```
 
-5. Copy `.env.example` to `.env` and fill in `SECRET_KEY`, `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD`:
+5. Copy `.env.example` to `.env` and fill in the empty variables. `MONGO_ROOT_PASSWORD` and `MONGO_API_PASSWORD` are only for Docker Compose:
 
 ```bash
 cp .env.example .env
-python -c "import secrets; print(secrets.token_hex(32))"     # Value for SECRET_KEY
+python -c "import secrets; print(secrets.token_hex(32))"     # Random value for each one
 ```
 
 ## Configuration
@@ -62,6 +62,8 @@ python -c "import secrets; print(secrets.token_hex(32))"     # Value for SECRET_
 | `DB_ENGINE` | `sqlite` | Active database: `sqlite` or `mongodb` |
 | `SQLITE_PATH` | `data/app.db` | SQLite file |
 | `MONGODB_URL` | `mongodb://localhost:27017` | MongoDB connection URL |
+| `MONGO_ROOT_PASSWORD` | Required by Docker Compose | Password of the MongoDB administrator |
+| `MONGO_API_PASSWORD` | Required by Docker Compose | Password of the MongoDB user `api` |
 | `MONGODB_DATABASE` | `fastapi_template` | MongoDB database name |
 | `SECRET_KEY` | Required | Key that signs the tokens, 32 characters or more |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Token lifetime, up to 1440 |
@@ -101,6 +103,8 @@ fastapi-template/
 ├── requirements.txt         # Project dependencies
 ├── requirements-dev.txt     # Development tools
 ├── pyproject.toml           # Ruff, mypy and pytest configuration
+├── docker/
+│   └── mongo-init.js        # Creates the MongoDB user of the API
 ├── Dockerfile
 ├── compose.yaml             # API and MongoDB
 ├── .env.example
@@ -154,7 +158,7 @@ docker compose up -d --build                            # API and MongoDB
 docker compose exec api python -m app.db.seed           # Example data inside the containers
 ```
 
-The MongoDB container has no password, so its port is only open on `localhost`.
+The API connects as `api`, a user that can only read and write its own database. MongoDB creates it the first time it starts, so changing its password in `.env` later has no effect on an existing volume. The port is only open on `localhost`.
 
 ## Endpoints
 
@@ -216,7 +220,12 @@ pip install -r requirements-dev.txt
 | `mypy` | Strict type checking |
 | `pytest` | Tests on SQLite |
 
-The tests also run on MongoDB when `TEST_MONGODB_URL` is set, for example to `mongodb://localhost:27017`. Each test uses a temporary database and deletes it at the end.
+The tests also run on MongoDB when `TEST_MONGODB_URL` is set, and each one uses a temporary database that it deletes at the end. Use a disposable server, because the user `api` cannot create databases:
+
+```bash
+docker run --rm -d -p 27018:27017 mongo:8
+TEST_MONGODB_URL=mongodb://localhost:27018 pytest
+```
 
 ---
 
