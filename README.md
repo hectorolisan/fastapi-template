@@ -164,7 +164,7 @@ docker compose up -d --build                            # API and MongoDB
 docker compose exec api python -m app.db.seed           # Example data inside the containers
 ```
 
-The API connects as `api`, a user that can only read and write its own database. MongoDB creates it the first time it starts, so changing its password in `.env` later has no effect on an existing volume. The port is only open on `localhost`.
+Both containers run without root, without extra privileges and with a read-only file system, except for their data. The API connects as `api`, a user that can only read and write its own database. MongoDB creates it the first time it starts, so changing its password in `.env` later has no effect on an existing volume. The port is only open on `localhost`.
 
 ## Endpoints
 

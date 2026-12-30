@@ -22,6 +22,8 @@ CI (`.github/workflows/ci.yml`) runs `pip-audit`, lint, format check, mypy and t
 
 Edit only `requirements.in` and `requirements-dev.in`. `requirements*.txt` are generated with the `uv pip compile` commands of the README, first `requirements.txt`. They lock every package with its hash and skip versions published less than a day ago.
 
+Docker images are pinned by digest in `Dockerfile`, `compose.yaml` and `ci.yml`. Get a new digest with `docker buildx imagetools inspect <image>`.
+
 ## Architecture
 
 - **Databases**: routers only use the abstract `Database` from `app/db/base.py`, through `DatabaseDep`. `create_database()` in `app/db/__init__.py` picks the implementation, and `lifespan` in `app/main.py` opens it. Any change to a repository goes in both `sqlite_db.py` and `mongo_db.py`, with the same results.

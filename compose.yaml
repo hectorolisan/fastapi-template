@@ -1,5 +1,13 @@
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: [/tmp]
+  restart: unless-stopped
+
 services:
   api:
+    <<: *hardening
     build: .
     env_file: .env
     environment:
@@ -14,10 +22,12 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
-    restart: unless-stopped
 
   mongo:
-    image: mongo:8
+    <<: *hardening
+    image: mongo:8@sha256:34be06c7f5c32c92e765027e9a06b6dd7765906e724a809e3e988155695bf236
+    # the image starts as root to change user, which needs the dropped capabilities
+    user: mongodb
     environment:
       TZ: Atlantic/Canary
       MONGO_INITDB_ROOT_USERNAME: root
@@ -35,7 +45,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    restart: unless-stopped
 
 volumes:
   api-data:
