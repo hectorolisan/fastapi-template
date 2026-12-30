@@ -7,14 +7,14 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.audit import log_event
 from app.core.config import Settings, get_settings
-from app.core.rate_limit import login_limiter, register_limiter
+from app.core.rate_limit import account_limiter, client_key, ip_account_limiter, login_limiter, register_limiter
 from app.core.security import CurrentSession, CurrentUser, create_access_token, hash_password, verify_password
 from app.db import DatabaseDep
 from app.db.base import DuplicateError
 from app.models.item import User
 from app.schemas.auth import PasswordChange, Token, UserCreate, UserResponse
 
-TOO_MANY: dict[int | str, dict[str, Any]] = {429: {"description": "Demasiadas peticiones desde la misma IP"}}
+TOO_MANY: dict[int | str, dict[str, Any]] = {429: {"description": "Demasiadas peticiones o intentos fallidos"}}
 
 router = APIRouter(prefix="/auth", tags=["Auth"], responses=TOO_MANY)
 
@@ -32,7 +32,11 @@ async def login(
     db: DatabaseDep,
 ) -> Token:
     """Genera un JWT a partir del usuario y la contraseña (OAuth2 Form Data)."""
-    request.state.user = form.username[:50]
+    request.state.user = account = form.username[:50]
+    # counted before the check, so parallel attempts cannot pass the limit
+    ip_account = f"{client_key(request)} {account}"
+    ip_account_limiter.hit(ip_account)
+    account_limiter.hit(account)
     user = await db.users.get_by_username(form.username)
     # bcrypt is slow on purpose: in a thread it does not block other requests
     valid = await run_in_threadpool(verify_password, form.password, user)
@@ -42,6 +46,8 @@ async def login(
             "Usuario o contraseña incorrectos",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    ip_account_limiter.forgive(ip_account)
+    account_limiter.forgive(account)
     log_event(request, "login")
     return Token(access_token=create_access_token(user, settings))
 

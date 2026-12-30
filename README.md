@@ -177,7 +177,7 @@ Malformed JSON returns `400`, invalid data returns `422` and a body over 64 KB r
 
 ### Rate limiting
 
-Each IP can make 10 logins or password changes per minute and 10 registrations per hour. After that, the API returns `429` with a `Retry-After` header. The limits are in `app/core/rate_limit.py`.
+Each IP can make 10 logins or password changes per minute and 10 registrations per hour. Failed logins are also limited per hour: 10 for each IP and account, and 100 for each account. After that, the API returns `429` with a `Retry-After` header. The limits are in `app/core/rate_limit.py`.
 
 - The counts are kept in memory, so each worker process has its own.
 - Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to the IP of the proxy as an environment variable of the server process (not in `.env`, except with Docker Compose). Without it, all clients share the limit of the proxy.
