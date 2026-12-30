@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from pymongo import MongoClient
 
 from app.core.config import get_settings
+from app.core.rate_limit import login_limiter, register_limiter
 from app.core.security import pwd_context
 from app.db.seed import seed
 from app.main import app
@@ -33,6 +34,8 @@ def client(
     monkeypatch.setenv("SEED_ADMIN_PASSWORD", PASSWORD)
     monkeypatch.setenv("SEED_DEMO_PASSWORD", PASSWORD)
     get_settings.cache_clear()
+    login_limiter.reset()
+    register_limiter.reset()
     # lowest bcrypt cost, to keep the suite fast
     pwd_context.update(bcrypt__rounds=4)
     asyncio.run(seed(get_settings()))

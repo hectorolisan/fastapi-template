@@ -27,6 +27,7 @@ CI (`.github/workflows/ci.yml`) runs lint, format check, mypy and the tests on b
 - **Injection**: request schemas use `extra="forbid"` and typed fields, so MongoDB operators never reach a query. SQL goes through SQLAlchemy expressions, never through concatenated strings. Escape user text before `$regex` or `LIKE`.
 - **Search** ignores case, accented letters included. SQLite needs the custom `lower()` registered on each connection.
 - **Auth**: `app/core/security.py`. The token `sub` is the user ID. bcrypt runs in a thread, and a login with an unknown user takes as long as a real one.
+- **Rate limiting**: `app/core/rate_limit.py`, by IP (by /64 in IPv6) and in memory, so each process counts on its own. The `client` fixture resets it.
 - **Validation errors**: the handler in `app/main.py` returns 400 for malformed JSON and 422 otherwise. It never returns the rejected input, which may be a password.
 - **OpenAPI**: `custom_openapi()` adds the logo. The schema is declared as 3.2 because 3.1 has no `QUERY` method, and `SEARCH_BODY` in `routers/items.py` documents its body because FastAPI leaves it out.
 - **`decorators.py`** is shared with other Python projects. `handle_errors` exits the process, so use it only in scripts, never in endpoints.

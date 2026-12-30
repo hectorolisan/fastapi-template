@@ -5,6 +5,7 @@
 - `OAuth2` password flow with signed, expiring `JWT` tokens and `bcrypt` password hashing
 - Complete CRUD plus the `HEAD` and `QUERY` HTTP methods
 - Injection protection: parameterized SQL, strict Pydantic schemas and validated paths and queries
+- Rate limiting by IP on login and registration
 - Only the owner of an item can change or delete it
 - Custom OpenAPI schema with metadata, tags, external docs and logo
 - Same seed data for both databases
@@ -72,6 +73,7 @@ fastapi-template/
 ├── app/
 │   ├── core/
 │   │   ├── config.py        # Settings read from .env
+│   │   ├── rate_limit.py    # Requests allowed per IP
 │   │   └── security.py      # OAuth2, JWT and password hashing
 │   ├── db/
 │   │   ├── __init__.py      # Picks the database from DB_ENGINE
@@ -156,8 +158,8 @@ The MongoDB container has no password, so its port is only open on `localhost`.
 | Method | Path | Description | Success | Errors | Auth |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/status` | API and database healthcheck | `200` | `503` | No |
-| `POST` | `/api/v1/auth/register` | Register a user | `201` | `400`, `409`, `422` | No |
-| `POST` | `/api/v1/auth/token` | Get a token (form data) | `200` | `401`, `422` | No |
+| `POST` | `/api/v1/auth/register` | Register a user | `201` | `400`, `409`, `422`, `429` | No |
+| `POST` | `/api/v1/auth/token` | Get a token (form data) | `200` | `401`, `422`, `429` | No |
 | `GET` | `/api/v1/items` | List items with `skip` and `limit` | `200` | `422` | Yes |
 | `POST` | `/api/v1/items` | Create an item | `201` | `400`, `422` | Yes |
 | `QUERY` | `/api/v1/items/search` | Search with filters in a JSON body | `200` | `400`, `422` | Yes |
@@ -167,6 +169,13 @@ The MongoDB container has no password, so its port is only open on `localhost`.
 | `DELETE` | `/api/v1/items/{item_id}` | Delete your own item | `204` | `403`, `404`, `422` | Yes |
 
 Malformed JSON returns `400` and invalid data returns `422`. Endpoints with auth also return `401` without a valid token and `403` if the user is inactive.
+
+### Rate limiting
+
+Each IP can make 10 login requests per minute and 10 registrations per hour. After that, the API returns `429` with a `Retry-After` header. The limits are in `app/core/rate_limit.py`.
+
+- The counts are kept in memory, so each worker process has its own.
+- Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to the IP of the proxy as an environment variable of the server process (not in `.env`, except with Docker Compose). Without it, all clients share the limit of the proxy.
 
 ### Example
 
