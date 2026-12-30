@@ -1,0 +1,39 @@
+# AGENTS.md
+
+This file provides guidance to coding agents when working with code in this repository.
+
+## Project
+
+FastAPI template with OAuth2 + JWT auth and two interchangeable databases, SQLite and MongoDB. Both store the same `User` and `Item` data. Docstrings, API messages and the welcome page are in Spanish. Code, comments, README and commits are in English.
+
+## Commands
+
+Use the virtual environment in `.venv`.
+
+- `pip install -r requirements-dev.txt`: install everything
+- `python -m app.db.seed [sqlite] [mongodb]`: insert the example data, in both databases by default
+- `uvicorn app.main:app --reload`: development server on port 8000
+- `ruff check .` and `ruff format .`: lint and format
+- `mypy`: strict type checking
+- `pytest`: tests. The MongoDB half is skipped unless `TEST_MONGODB_URL` is set
+- `docker compose up -d mongo`: local MongoDB
+
+CI (`.github/workflows/ci.yml`) runs lint, format check, mypy and the tests on both databases. There is no Dependabot: dependencies are pinned and updated by hand. Avoid versions published less than a day ago.
+
+## Architecture
+
+- **Databases**: routers only use the abstract `Database` from `app/db/base.py`, through `DatabaseDep`. `create_database()` in `app/db/__init__.py` picks the implementation, and `lifespan` in `app/main.py` opens it. Any change to a repository goes in both `sqlite_db.py` and `mongo_db.py`, with the same results.
+- **IDs** are strings (UUID, or `item-001` in the seed), never MongoDB `ObjectId`.
+- **Injection**: request schemas use `extra="forbid"` and typed fields, so MongoDB operators never reach a query. SQL goes through SQLAlchemy expressions, never through concatenated strings. Escape user text before `$regex` or `LIKE`.
+- **Search** ignores case, accented letters included. SQLite needs the custom `lower()` registered on each connection.
+- **Auth**: `app/core/security.py`. The token `sub` is the user ID. bcrypt runs in a thread, and a login with an unknown user takes as long as a real one.
+- **Validation errors**: the handler in `app/main.py` returns 400 for malformed JSON and 422 otherwise. It never returns the rejected input, which may be a password.
+- **OpenAPI**: `custom_openapi()` adds the logo. The schema is declared as 3.2 because 3.1 has no `QUERY` method, and `SEARCH_BODY` in `routers/items.py` documents its body because FastAPI leaves it out.
+- **`decorators.py`** is shared with other Python projects. `handle_errors` exits the process, so use it only in scripts, never in endpoints.
+
+## Conventions
+
+- Conventional Commits, in English and lowercase, without body.
+- Type hints everywhere, Google style docstrings, and comments only to explain why.
+- Secrets only in `.env`, which is not versioned. New variables also go in `.env.example` and in the README table.
+- Every feature includes its tests, which run on both databases through the `client` fixture.

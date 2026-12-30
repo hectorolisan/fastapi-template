@@ -1,0 +1,35 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      MONGODB_URL: mongodb://mongo:27017
+      TZ: Atlantic/Canary
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - api-data:/code/data
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:8
+    environment:
+      TZ: Atlantic/Canary
+    # no password: keep the port on localhost only
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  api-data:
+  mongo-data:
