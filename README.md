@@ -104,8 +104,10 @@ fastapi-template/
 ├── tests/                   # Pytest suite, run against each database
 ├── public/                  # README cover
 ├── decorators.py            # Decorators for error handling and styling
-├── requirements.txt         # Project dependencies
-├── requirements-dev.txt     # Development tools
+├── requirements.in          # Project dependencies
+├── requirements.txt         # Generated: every package with its version and hash
+├── requirements-dev.in      # Development tools
+├── requirements-dev.txt     # Generated, like requirements.txt
 ├── pyproject.toml           # Ruff, mypy and pytest configuration
 ├── docker/
 │   └── mongo-init.js        # Creates the MongoDB user of the API
@@ -227,6 +229,13 @@ pip install -r requirements-dev.txt
 | `ruff format .` | Format |
 | `mypy` | Strict type checking |
 | `pytest` | Tests on SQLite |
+
+To change a dependency, edit the `.in` file and generate both `.txt` files again with [`uv`](https://docs.astral.sh/uv/):
+
+```bash
+uv pip compile requirements.in -o requirements.txt --universal --python-version 3.13 --generate-hashes --exclude-newer "1 day" --custom-compile-command "see AGENTS.md"
+uv pip compile requirements-dev.in -o requirements-dev.txt --universal --python-version 3.13 --generate-hashes --exclude-newer "1 day" --custom-compile-command "see AGENTS.md"
+```
 
 The tests also run on MongoDB when `TEST_MONGODB_URL` is set, and each one uses a temporary database that it deletes at the end. Use a disposable server, because the user `api` cannot create databases:
 

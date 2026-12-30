@@ -18,7 +18,9 @@ Use the virtual environment in `.venv`.
 - `pytest`: tests. The MongoDB half is skipped unless `TEST_MONGODB_URL` is set
 - `docker compose up -d mongo`: local MongoDB, with the passwords from `.env`. Its user `api` cannot create test databases: run the tests against a disposable `mongo` container
 
-CI (`.github/workflows/ci.yml`) runs lint, format check, mypy and the tests on both databases. There is no Dependabot: dependencies are pinned and updated by hand. Avoid versions published less than a day ago.
+CI (`.github/workflows/ci.yml`) runs `pip-audit`, lint, format check, mypy and the tests on both databases, on each change and every Monday. There is no Dependabot: dependencies are updated by hand.
+
+Edit only `requirements.in` and `requirements-dev.in`. `requirements*.txt` are generated with the `uv pip compile` commands of the README, first `requirements.txt`. They lock every package with its hash and skip versions published less than a day ago.
 
 ## Architecture
 
