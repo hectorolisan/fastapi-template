@@ -1,13 +1,16 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from app.core.audit import log_event
 from app.core.config import get_settings
 from app.db import create_database
 from app.routers import auth, health, items
@@ -45,6 +48,14 @@ TAGS_METADATA: list[dict[str, Any]] = [
     },
 ]
 
+DENIED = {
+    status.HTTP_401_UNAUTHORIZED: "unauthenticated",
+    status.HTTP_403_FORBIDDEN: "forbidden",
+    status.HTTP_429_TOO_MANY_REQUESTS: "rate_limited",
+}
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -73,6 +84,14 @@ app = FastAPI(
     lifespan=lifespan,
     max_body_size=MAX_BODY_BYTES,
 )
+
+
+@app.exception_handler(HTTPException)
+async def handle_http_error(request: Request, error: HTTPException) -> Response:
+    """Registra los accesos denegados y responde como FastAPI."""
+    if event := DENIED.get(error.status_code):
+        log_event(request, event)
+    return await http_exception_handler(request, error)
 
 
 @app.exception_handler(RequestValidationError)

@@ -6,6 +6,7 @@
 - Complete CRUD plus the `HEAD` and `QUERY` HTTP methods
 - Injection protection: parameterized SQL, strict Pydantic schemas and validated paths and queries
 - Logout and password change that revoke the tokens
+- Security log in JSON for logins, registrations, password changes and denied requests
 - Rate limiting by IP on login and registration
 - Only the owner of an item can change or delete it
 - Custom OpenAPI schema with metadata, tags, external docs and logo
@@ -73,6 +74,7 @@ python -c "import secrets; print(secrets.token_hex(32))"     # Value for SECRET_
 fastapi-template/
 ├── app/
 │   ├── core/
+│   │   ├── audit.py         # Security event log
 │   │   ├── config.py        # Settings read from .env
 │   │   ├── rate_limit.py    # Requests allowed per IP
 │   │   └── security.py      # OAuth2, JWT and password hashing
@@ -175,10 +177,20 @@ Malformed JSON returns `400`, invalid data returns `422` and a body over 64 KB r
 
 ### Rate limiting
 
-Each IP can make 10 login requests and 10 password changes per minute and 10 registrations per hour. After that, the API returns `429` with a `Retry-After` header. The limits are in `app/core/rate_limit.py`.
+Each IP can make 10 logins or password changes per minute and 10 registrations per hour. After that, the API returns `429` with a `Retry-After` header. The limits are in `app/core/rate_limit.py`.
 
 - The counts are kept in memory, so each worker process has its own.
 - Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to the IP of the proxy as an environment variable of the server process (not in `.env`, except with Docker Compose). Without it, all clients share the limit of the proxy.
+
+### Security log
+
+The API writes one JSON line per security event to the standard error output, with the user, the IP, the method and the path. It never includes passwords or tokens.
+
+```
+2026-12-30 16:00:00,000 INFO app.security {"event": "login", "user": "admin", "ip": "127.0.0.1", "method": "POST", "path": "/api/v1/auth/token"}
+```
+
+The events are `login`, `register`, `logout`, `password_changed`, `password_change_failed`, `unauthenticated`, `forbidden` and `rate_limited`. In production, send this output to a log service that the server cannot modify.
 
 ### Example
 

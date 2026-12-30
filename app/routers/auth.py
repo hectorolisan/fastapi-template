@@ -1,10 +1,11 @@
 from typing import Annotated, Any
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import OAuth2PasswordRequestForm
 
+from app.core.audit import log_event
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import login_limiter, register_limiter
 from app.core.security import CurrentSession, CurrentUser, create_access_token, hash_password, verify_password
@@ -25,11 +26,13 @@ router = APIRouter(prefix="/auth", tags=["Auth"], responses=TOO_MANY)
     responses={401: {"description": "Usuario o contraseña incorrectos"}},
 )
 async def login(
+    request: Request,
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     settings: Annotated[Settings, Depends(get_settings)],
     db: DatabaseDep,
 ) -> Token:
     """Genera un JWT a partir del usuario y la contraseña (OAuth2 Form Data)."""
+    request.state.user = form.username[:50]
     user = await db.users.get_by_username(form.username)
     # bcrypt is slow on purpose: in a thread it does not block other requests
     valid = await run_in_threadpool(verify_password, form.password, user)
@@ -39,6 +42,7 @@ async def login(
             "Usuario o contraseña incorrectos",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    log_event(request, "login")
     return Token(access_token=create_access_token(user, settings))
 
 
@@ -49,7 +53,7 @@ async def login(
     dependencies=[Depends(register_limiter)],
     responses={409: {"description": "El nombre de usuario ya existe"}},
 )
-async def register(data: UserCreate, db: DatabaseDep) -> UserResponse:
+async def register(request: Request, data: UserCreate, db: DatabaseDep) -> UserResponse:
     """Crea un usuario activo."""
     user = User(
         id=str(uuid4()),
@@ -61,6 +65,7 @@ async def register(data: UserCreate, db: DatabaseDep) -> UserResponse:
         await db.users.add(user)
     except DuplicateError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, "El nombre de usuario ya existe") from e
+    log_event(request, "register", user.id)
     return UserResponse.model_validate(user)
 
 
@@ -70,9 +75,10 @@ async def register(data: UserCreate, db: DatabaseDep) -> UserResponse:
     status_code=status.HTTP_204_NO_CONTENT,
     responses={401: {"description": "Falta el token o no es válido"}},
 )
-async def logout(session: CurrentSession, db: DatabaseDep) -> None:
+async def logout(request: Request, session: CurrentSession, db: DatabaseDep) -> None:
     """Anula el token con el que se hace la petición."""
     await db.revoked_tokens.add(session.token_id, session.expires_at)
+    log_event(request, "logout")
 
 
 @router.put(
@@ -85,9 +91,11 @@ async def logout(session: CurrentSession, db: DatabaseDep) -> None:
         401: {"description": "Falta el token o no es válido"},
     },
 )
-async def change_password(data: PasswordChange, user: CurrentUser, db: DatabaseDep) -> None:
+async def change_password(request: Request, data: PasswordChange, user: CurrentUser, db: DatabaseDep) -> None:
     """Cambia la contraseña y anula todos los tokens anteriores del usuario."""
     if not await run_in_threadpool(verify_password, data.current_password.get_secret_value(), user):
+        log_event(request, "password_change_failed")
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña actual no es correcta")
     hashed_password = await run_in_threadpool(hash_password, data.new_password.get_secret_value())
     await db.users.set_password(user.id, hashed_password)
+    log_event(request, "password_changed")

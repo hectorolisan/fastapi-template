@@ -6,7 +6,7 @@ from typing import Annotated
 from uuid import uuid4
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from passlib.context import CryptContext
 
@@ -86,6 +86,7 @@ class Session:
 
 
 async def get_session(
+    request: Request,
     token: Annotated[str, Depends(oauth2_scheme)],
     settings: Annotated[Settings, Depends(get_settings)],
     db: DatabaseDep,
@@ -110,6 +111,7 @@ async def get_session(
     user = await db.users.get_by_id(payload["sub"])
     if user is None or not hmac.compare_digest(payload["pwd"], _password_mark(user, settings)):
         raise unauthorized
+    request.state.user = user.id
     if await db.revoked_tokens.contains(payload["jti"]):
         raise unauthorized
     return Session(user, payload["jti"], datetime.fromtimestamp(payload["exp"], UTC))
