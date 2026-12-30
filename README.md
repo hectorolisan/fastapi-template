@@ -15,6 +15,8 @@
 - Same seed data for both databases
 - Error handling with styled terminal messages in the seed script
 
+> Live demo (static preview, without the API): [hectorolisan.github.io/fastapi-template](https://hectorolisan.github.io/fastapi-template/)
+
 ![FastAPI Template Cover](public/cover.webp)
 
 ## Requirements
@@ -102,6 +104,7 @@ fastapi-template/
 │   │   ├── auth.py          # Token and user schemas
 │   │   └── item.py          # Item schemas and search filters
 │   ├── static/              # Welcome page, styles, fonts, logo and translations
+│   ├── export_site.py       # Exports the page and the docs as a static site
 │   └── main.py              # App, metadata, custom OpenAPI and static files
 ├── tests/                   # Pytest suite, run against each database
 ├── public/                  # README cover
@@ -237,6 +240,9 @@ pip install -r requirements-dev.txt
 | `ruff format .` | Format |
 | `mypy` | Strict type checking |
 | `pytest` | Tests on SQLite |
+| `python -m app.export_site site` | Static site in `site/` |
+
+When the CI passes on `main`, `.github/workflows/deploy.yml` publishes that static site on GitHub Pages: the welcome page, Swagger UI and ReDoc in both languages. GitHub Pages only serves files, so the API itself needs a server that runs Python or Docker. In a repository created from this template, choose **GitHub Actions** in **Settings > Pages > Source** first.
 
 To change a dependency, edit the `.in` file and generate both `.txt` files again with [`uv`](https://docs.astral.sh/uv/):
 
