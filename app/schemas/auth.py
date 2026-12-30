@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, SecretStr
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, SecretStr, StringConstraints
 
 from app.core.security import is_hashable
 
@@ -27,8 +27,11 @@ class UserCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    username: str = Field(min_length=3, max_length=50, pattern=r"^[A-Za-z0-9_-]+$", examples=["nuevo-usuario"])
-    email: EmailStr
+    # stored in lowercase, so nobody can register "Admin" to pass for "admin"
+    username: Annotated[
+        str, StringConstraints(min_length=3, max_length=50, pattern=r"^[A-Za-z0-9_-]+$", to_lower=True)
+    ] = Field(examples=["nuevo-usuario"])
+    email: Annotated[EmailStr, AfterValidator(str.lower)]
     password: NewPassword
 
 

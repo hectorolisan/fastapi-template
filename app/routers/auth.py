@@ -32,12 +32,12 @@ async def login(
     db: DatabaseDep,
 ) -> Token:
     """Genera un JWT a partir del usuario y la contraseña (OAuth2 Form Data)."""
-    request.state.user = account = form.username[:50]
+    request.state.user = account = form.username[:50].lower()
     # counted before the check, so parallel attempts cannot pass the limit
     ip_account = f"{client_key(request)} {account}"
     ip_account_limiter.hit(ip_account)
     account_limiter.hit(account)
-    user = await db.users.get_by_username(form.username)
+    user = await db.users.get_by_username(form.username.lower())
     # bcrypt is slow on purpose: in a thread it does not block other requests
     valid = await run_in_threadpool(verify_password, form.password, user)
     if user is None or not valid or not user.is_active:
@@ -57,7 +57,7 @@ async def login(
     summary="Registrar un usuario",
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(register_limiter)],
-    responses={409: {"description": "El nombre de usuario ya existe"}},
+    responses={409: {"description": "El nombre de usuario o el email ya están en uso"}},
 )
 async def register(request: Request, data: UserCreate, db: DatabaseDep) -> UserResponse:
     """Crea un usuario activo."""
@@ -70,7 +70,7 @@ async def register(request: Request, data: UserCreate, db: DatabaseDep) -> UserR
     try:
         await db.users.add(user)
     except DuplicateError as e:
-        raise HTTPException(status.HTTP_409_CONFLICT, "El nombre de usuario ya existe") from e
+        raise HTTPException(status.HTTP_409_CONFLICT, "El nombre de usuario o el email ya están en uso") from e
     log_event(request, "register", user.id)
     return UserResponse.model_validate(user)
 

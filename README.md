@@ -175,6 +175,8 @@ The MongoDB container has no password, so its port is only open on `localhost`.
 
 Malformed JSON returns `400`, invalid data returns `422` and a body over 64 KB returns `413`. Endpoints with auth also return `401` without a valid token and `403` if the user is inactive.
 
+Usernames and emails are unique and ignore case. The API does not verify that the email belongs to the user.
+
 ### Rate limiting
 
 Each IP can make 10 logins or password changes per minute and 10 registrations per hour. Failed logins are also limited per hour: 10 for each IP and account, and 100 for each account. After that, the API returns `429` with a `Retry-After` header. The limits are in `app/core/rate_limit.py`.

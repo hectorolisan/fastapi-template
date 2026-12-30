@@ -8,6 +8,7 @@ from sqlalchemy import (
     Boolean,
     Column,
     ColumnElement,
+    Connection,
     Float,
     ForeignKey,
     Integer,
@@ -37,7 +38,7 @@ users = Table(
     metadata,
     Column("id", String(36), primary_key=True),
     Column("username", String(50), nullable=False, unique=True, index=True),
-    Column("email", String(254), nullable=False),
+    Column("email", String(254), nullable=False, unique=True, index=True),
     Column("hashed_password", String(60), nullable=False),
     Column("is_active", Boolean, nullable=False),
 )
@@ -59,6 +60,14 @@ revoked_tokens = Table(
     Column("id", String(36), primary_key=True),
     Column("expires_at", Integer, nullable=False, index=True),
 )
+
+
+def _create_schema(connection: Connection) -> None:
+    metadata.create_all(connection)
+    # create_all skips the new indexes of a table that already exists
+    for table in metadata.sorted_tables:
+        for index in table.indexes:
+            index.create(connection, checkfirst=True)
 
 
 def _configure_connection(connection: Any, _record: Any) -> None:
@@ -191,10 +200,10 @@ class SQLiteDatabase(Database):
         self.revoked_tokens = SQLiteRevokedTokenRepository(self._engine)
 
     async def connect(self) -> None:
-        """Crea el archivo y las tablas que falten."""
+        """Crea el archivo, las tablas y los índices que falten."""
         self._path.parent.mkdir(parents=True, exist_ok=True)
         async with self._engine.begin() as connection:
-            await connection.run_sync(metadata.create_all)
+            await connection.run_sync(_create_schema)
 
     async def ping(self) -> bool:
         """Indica si la base de datos responde."""

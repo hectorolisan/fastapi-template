@@ -27,7 +27,7 @@ class UserRepository(ABC):
         """Guarda un usuario.
 
         Raises:
-            DuplicateError: Si el ID o el nombre de usuario ya existen.
+            DuplicateError: Si el ID, el nombre de usuario o el email ya existen.
         """
 
     @abstractmethod

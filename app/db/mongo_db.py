@@ -135,6 +135,7 @@ class MongoDatabase(Database):
     async def connect(self) -> None:
         """Crea los índices que falten."""
         await self._database["users"].create_index("username", unique=True)
+        await self._database["users"].create_index("email", unique=True)
         await self._database["items"].create_index("owner_id")
         await self._database["revoked_tokens"].create_index("expires_at", expireAfterSeconds=0)
 

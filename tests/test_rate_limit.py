@@ -48,7 +48,7 @@ def test_failed_logins_limit(client: TestClient, monkeypatch: pytest.MonkeyPatch
 def test_register_limit(client: TestClient) -> None:
     codes = [
         client.post(
-            "/api/v1/auth/register", json={"username": f"user-{n}", "email": "u@example.com", "password": PASSWORD}
+            "/api/v1/auth/register", json={"username": f"user-{n}", "email": f"u{n}@example.com", "password": PASSWORD}
         ).status_code
         for n in range(11)
     ]

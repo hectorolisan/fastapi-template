@@ -25,8 +25,18 @@ def test_register_and_login(client: TestClient) -> None:
     assert client.get("/api/v1/items", headers=login(client, "nuevo")).status_code == 200
 
 
-def test_register_rejects_taken_username(client: TestClient) -> None:
-    assert client.post("/api/v1/auth/register", json=NEW_USER | {"username": "admin"}).status_code == 409
+@pytest.mark.parametrize(
+    "change",
+    [{"username": "admin"}, {"username": "ADMIN"}, {"email": "admin@example.com"}, {"email": "Admin@Example.com"}],
+)
+def test_register_rejects_taken_username_or_email(client: TestClient, change: dict[str, str]) -> None:
+    assert client.post("/api/v1/auth/register", json=NEW_USER | change).status_code == 409
+
+
+def test_username_ignores_case(client: TestClient) -> None:
+    created = client.post("/api/v1/auth/register", json=NEW_USER | {"username": "Nuevo"})
+    assert created.json()["username"] == "nuevo"
+    login(client, "NUEVO")
 
 
 @pytest.mark.parametrize(
