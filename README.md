@@ -15,8 +15,6 @@
 - Same seed data for both databases
 - Error handling with styled terminal messages in the seed script
 
-> Live demo (static preview, without the API): [hectorolisan.github.io/fastapi-template](https://hectorolisan.github.io/fastapi-template/)
-
 ![FastAPI Template Cover](public/cover.webp)
 
 ## Requirements
